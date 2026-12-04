@@ -51,7 +51,7 @@ export default function DocsPage() {
         </p>
         <div className="docs-hero-meta">
           <span><Layers size={16} aria-hidden="true" /> {guides.length} guides & codebooks</span>
-          <span><Code2 size={16} aria-hidden="true" /> {sourceLines.toLocaleString("en-IN")} source lines explained</span>
+          <span><Code2 size={16} aria-hidden="true" /> {sourceLines.toLocaleString("en-IN")} lines of Java source</span>
         </div>
       </section>
       <section aria-labelledby="guides-heading">

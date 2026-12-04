@@ -28,5 +28,19 @@ export const codebooks: Guide[] = [
   modernJava,
 ];
 
-export const topicGuides: Guide[] = [...foundationGuides, dsa];
+const playgroundByLine = new Map(
+  playground.sections.map((section) => [section.code.startLine, section.walkthrough]),
+);
+
+const dsaGuide: Guide = {
+  ...dsa,
+  sections: dsa.sections.map((section) => ({
+    ...section,
+    walkthrough: section.code?.startLine
+      ? playgroundByLine.get(section.code.startLine)
+      : section.walkthrough,
+  })),
+};
+
+export const topicGuides: Guide[] = [...foundationGuides, dsaGuide];
 export const guides: Guide[] = [...topicGuides, ...codebooks];

@@ -95,7 +95,11 @@ function AppShell({ children }: { children: React.ReactNode }) {
 export default function Providers({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
-  if (standalonePages.includes(pathname)) {
+  if (
+    standalonePages.includes(pathname) ||
+    pathname === "/docs" ||
+    pathname.startsWith("/docs/")
+  ) {
     return children;
   }
 

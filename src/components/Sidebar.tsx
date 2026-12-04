@@ -13,6 +13,7 @@ import {
   PenLine,
   TrendingUp,
   Bookmark,
+  BookOpen,
 } from "lucide-react";
 import LoopMixIcon from "./LoopMixIcon";
 
@@ -37,6 +38,7 @@ export default function Sidebar() {
 
   const items: NavItem[] = [
     { name: "Home", href: "/", icon: Home },
+    { name: "Docs", href: "/docs", icon: BookOpen },
     { name: "LoopMix", href: "/loopmix", icon: LoopMixIcon },
     { name: "Hot", href: "/hot", icon: TrendingUp, guestOnly: true },
     { name: "Bookmarks", href: "/bookmarks", icon: Bookmark, authOnly: true },

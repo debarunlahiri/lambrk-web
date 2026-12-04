@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="930" height="300" viewBox="0 0 930 300" role="img" aria-labelledby="title desc">
+  <title id="title">JAVA TOOLCHAIN</title>
+  <desc id="desc">Source code leads to Bytecode leads to JVM leads to Running app.</desc>
+  <defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 6 3 0 6" fill="#e7a05a"/></marker></defs>
+  <rect width="930" height="300" rx="24" fill="#101827"/>
+  <circle cx="865" cy="30" r="120" fill="#e7a05a" opacity="0.05"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="36" y="56" fill="#e7a05a" font-size="13" letter-spacing="3" font-weight="700">JAVA TOOLCHAIN</text>
+    <text x="36" y="91" fill="#f2f6fc" font-size="23" font-weight="600">Understand the flow, one step at a time</text>
+    <rect x="36" y="130" width="192" height="115" rx="18" fill="#192333" stroke="#40506a"/><text x="132" y="176" text-anchor="middle" fill="#e7a05a" font-size="21" font-weight="700">Source code</text><text x="132" y="208" text-anchor="middle" fill="#cad5e5" font-size="14">ReadingList.java</text><path d="M234 187h18" stroke="#e7a05a" stroke-width="2" marker-end="url(#arrow)"/><rect x="258" y="130" width="192" height="115" rx="18" fill="#192333" stroke="#40506a"/><text x="354" y="176" text-anchor="middle" fill="#e7a05a" font-size="21" font-weight="700">Bytecode</text><text x="354" y="208" text-anchor="middle" fill="#cad5e5" font-size="14">javac compiler</text><path d="M456 187h18" stroke="#e7a05a" stroke-width="2" marker-end="url(#arrow)"/><rect x="480" y="130" width="192" height="115" rx="18" fill="#192333" stroke="#40506a"/><text x="576" y="176" text-anchor="middle" fill="#e7a05a" font-size="21" font-weight="700">JVM</text><text x="576" y="208" text-anchor="middle" fill="#cad5e5" font-size="14">Platform runtime</text><path d="M678 187h18" stroke="#e7a05a" stroke-width="2" marker-end="url(#arrow)"/><rect x="702" y="130" width="192" height="115" rx="18" fill="#192333" stroke="#40506a"/><text x="798" y="176" text-anchor="middle" fill="#e7a05a" font-size="21" font-weight="700">Running app</text><text x="798" y="208" text-anchor="middle" fill="#cad5e5" font-size="14">Program output</text>
+  </g>
+</svg>

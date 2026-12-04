@@ -272,7 +272,10 @@ export default function Landing() {
             <a href="#products" className="hidden rounded-full px-4 py-2 hover:bg-surface sm:block">
               Products
             </a>
-            <Link href="/login" className="rounded-full px-4 py-2 hover:bg-surface">
+            <Link href="/docs" className="rounded-full px-3 py-2 hover:bg-surface sm:px-4">
+              Docs
+            </Link>
+            <Link href="/login" className="hidden rounded-full px-4 py-2 hover:bg-surface sm:block">
               Sign in
             </Link>
             <Link

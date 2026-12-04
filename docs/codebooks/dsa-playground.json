@@ -1,0 +1,1697 @@
+{
+  "slug": "dsa-playground",
+  "title": "Algorithms in practice",
+  "category": "Coding & DSA",
+  "description": "Fourteen practical algorithms, from login streaks and route planning to caching and autocomplete.",
+  "prerequisites": "Read the DSA study guide first. These are excerpts from a complete source file and can depend on helpers in other sections. Java 21 is required for the modern Java file; follow the source-specific notes for the others.",
+  "image": "/docs/dsa.svg",
+  "imageAlt": "Understand a problem, trace an algorithm, inspect its code, and check edge cases.",
+  "caption": "Explain the input contract, follow changes in state, and check the result against the original problem.",
+  "source": {
+    "filename": "Main.java",
+    "lineCount": 426,
+    "downloadHref": "/docs/source/Main.java"
+  },
+  "sections": [
+    {
+      "id": "section-1",
+      "title": "Source setup and shared context",
+      "paragraphs": [
+        "Read the original example together with its author notes. The numbered reading aids explain line-level operations; the author notes and pattern explanation describe the algorithm. Shared imports, data types, and helpers remain in this codebook or in the complete source download."
+      ],
+      "notes": [
+        "DSA playground: each algorithm is paired with a real-world scenario.",
+        "1. Longest Consecutive Sequence -> longest daily login streak",
+        "2. A* Search                    -> warehouse robot path planning",
+        "3. Dijkstra                     -> cheapest route on a road network (maps)",
+        "4. Two Sum (HashMap)            -> matching two items to a gift-card balance",
+        "5. Sliding Window               -> longest session without a repeated request id",
+        "6. Binary Search                -> git bisect: first bad build",
+        "7. Merge Intervals              -> merging overlapping calendar meetings",
+        "8. Topological Sort             -> build / package dependency order",
+        "9. Union-Find                   -> social network friend groups",
+        "10. LRU Cache                    -> browser / CDN cache eviction",
+        "11. Top-K Frequent (heap)        -> trending hashtags",
+        "12. 0/1 Knapsack (DP)            -> best items to buy within a budget",
+        "13. Trie                         -> search-bar autocomplete",
+        "14. Min Heap Merge K Lists       -> merging sorted log files from servers /"
+      ],
+      "bullets": [],
+      "code": {
+        "language": "java",
+        "filename": "Main.java",
+        "value": "import java.util.*;\n\n/**\n * DSA playground: each algorithm is paired with a real-world scenario.\n *\n *  1. Longest Consecutive Sequence -> longest daily login streak\n *  2. A* Search                    -> warehouse robot path planning\n *  3. Dijkstra                     -> cheapest route on a road network (maps)\n *  4. Two Sum (HashMap)            -> matching two items to a gift-card balance\n *  5. Sliding Window               -> longest session without a repeated request id\n *  6. Binary Search                -> git bisect: first bad build\n *  7. Merge Intervals              -> merging overlapping calendar meetings\n *  8. Topological Sort             -> build / package dependency order\n *  9. Union-Find                   -> social network friend groups\n * 10. LRU Cache                    -> browser / CDN cache eviction\n * 11. Top-K Frequent (heap)        -> trending hashtags\n * 12. 0/1 Knapsack (DP)            -> best items to buy within a budget\n * 13. Trie                         -> search-bar autocomplete\n * 14. Min Heap Merge K Lists       -> merging sorted log files from servers\n */\npublic class Main {\n\n    public static void main(String[] args) {\n        section(\"1. Longest Consecutive Sequence (login streak)\");\n        int[] loginDays = {100, 4, 200, 1, 3, 2}; // day numbers the user logged in\n        System.out.println(\"Longest streak (days): \" + longestConsecutive(loginDays));\n\n        section(\"2. A* (warehouse robot)\");\n        int[][] grid = {\n                {0, 0, 0, 0},\n                {1, 1, 0, 1},\n                {0, 0, 0, 0},\n                {0, 1, 1, 0}\n        }; // 1 = shelf (blocked)\n        System.out.println(\"Robot path (row,col): \" + aStar(grid, new int[]{0, 0}, new int[]{3, 3}));\n\n        section(\"3. Dijkstra (road network)\");\n        Map<String, Map<String, Integer>> roads = new HashMap<>();\n        addRoad(roads, \"Home\", \"Mall\", 4);\n        addRoad(roads, \"Home\", \"Office\", 2);\n        addRoad(roads, \"Office\", \"Mall\", 1);\n        addRoad(roads, \"Mall\", \"Airport\", 5);\n        addRoad(roads, \"Office\", \"Airport\", 8);\n        System.out.println(\"Shortest Home->Airport (minutes): \" + dijkstra(roads, \"Home\").get(\"Airport\"));\n\n        section(\"4. Two Sum (gift card)\");\n        int[] prices = {15, 40, 25, 10, 60};\n        System.out.println(\"Pick two items totalling 65 -> indices \" + Arrays.toString(twoSum(prices, 65)));\n\n        section(\"5. Sliding Window (unique request ids)\");\n        System.out.println(\"Longest run without repeat in \\\"abcabcbb\\\": \" + longestUniqueWindow(\"abcabcbb\"));\n\n        section(\"6. Binary Search (git bisect)\");\n        boolean[] buildIsBad = {false, false, false, false, true, true, true, true};\n        System.out.println(\"First bad build index: \" + firstBadBuild(buildIsBad));\n\n        section(\"7. Merge Intervals (calendar)\");\n        int[][] meetings = {{9, 11}, {10, 12}, {14, 15}, {15, 17}, {20, 21}};\n        System.out.println(\"Busy blocks: \" + Arrays.deepToString(mergeIntervals(meetings)));\n\n        section(\"8. Topological Sort (build order)\");\n        Map<String, List<String>> deps = new LinkedHashMap<>(); // module -> modules it depends on\n        deps.put(\"app\", List.of(\"ui\", \"network\"));\n        deps.put(\"ui\", List.of(\"core\"));\n        deps.put(\"network\", List.of(\"core\"));\n        deps.put(\"core\", List.of());\n        System.out.println(\"Build order: \" + buildOrder(deps));\n\n        section(\"9. Union-Find (friend groups)\");\n        UnionFind uf = new UnionFind(6);\n        uf.union(0, 1);\n        uf.union(1, 2);\n        uf.union(3, 4);\n        System.out.println(\"Groups among 6 users: \" + uf.components());\n        System.out.println(\"User 0 and 2 connected? \" + uf.connected(0, 2));\n        System.out.println(\"User 2 and 3 connected? \" + uf.connected(2, 3));\n\n        section(\"10. LRU Cache (browser cache)\");\n        LRUCache<String, String> cache = new LRUCache<>(2);\n        cache.put(\"a.com\", \"pageA\");\n        cache.put(\"b.com\", \"pageB\");\n        cache.get(\"a.com\");              // a.com becomes most recent\n        cache.put(\"c.com\", \"pageC\");     // evicts b.com\n        System.out.println(\"Cache keys (oldest->newest): \" + cache.keys());\n        System.out.println(\"b.com cached? \" + (cache.get(\"b.com\") != null));\n\n        section(\"11. Top-K Frequent (trending hashtags)\");\n        String[] tags = {\"#java\", \"#dsa\", \"#java\", \"#ai\", \"#dsa\", \"#java\", \"#ai\", \"#news\"};\n        System.out.println(\"Top 2 trending: \" + topKFrequent(tags, 2));\n\n        section(\"12. 0/1 Knapsack (budget shopping)\");\n        int[] cost = {20, 30, 50};\n        int[] value = {60, 90, 120}; // happiness score\n        System.out.println(\"Max happiness with budget 80: \" + knapsack(cost, value, 80));\n\n        section(\"13. Trie (autocomplete)\");\n        Trie trie = new Trie();\n        for (String w : new String[]{\"apple\", \"app\", \"application\", \"apt\", \"banana\"}) trie.insert(w);\n        System.out.println(\"Suggestions for \\\"app\\\": \" + trie.withPrefix(\"app\"));\n\n        section(\"14. Merge K Sorted Lists (server logs)\");\n        List<List<Integer>> logs = List.of(\n                List.of(1, 4, 9),     // server A timestamps\n                List.of(2, 3, 10),    // server B\n                List.of(5, 6, 7));    // server C\n        System.out.println(\"Unified timeline: \" + mergeKSorted(logs));\n    }\n\n    private static void section(String title) {\n        System.out.println(\"\\n=== \" + title + \" ===\");\n    }\n",
+        "startLine": 1
+      },
+      "walkthrough": [
+        {
+          "lines": "21",
+          "statement": "public class Main {",
+          "explanation": "Defines a data type used by this example. Its fields represent the state carried between operations."
+        },
+        {
+          "lines": "23",
+          "statement": "public static void main(String[] args) {",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "24",
+          "statement": "section(\"1. Longest Consecutive Sequence (login streak)\");",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "25",
+          "statement": "int[] loginDays = {100, 4, 200, 1, 3, 2}; // day numbers the user logged in",
+          "explanation": "day numbers the user logged in"
+        },
+        {
+          "lines": "26",
+          "statement": "System.out.println(\"Longest streak (days): \" + longestConsecutive(loginDays));",
+          "explanation": "Writes the result or demonstration label to standard output. Assessment answers must match the required output exactly."
+        },
+        {
+          "lines": "28",
+          "statement": "section(\"2. A* (warehouse robot)\");",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "29",
+          "statement": "int[][] grid = {",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "30",
+          "statement": "{0, 0, 0, 0},",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "31",
+          "statement": "{1, 1, 0, 1},",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "32",
+          "statement": "{0, 0, 0, 0},",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "33",
+          "statement": "{0, 1, 1, 0}",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "34",
+          "statement": "}; // 1 = shelf (blocked)",
+          "explanation": "1 = shelf (blocked)"
+        },
+        {
+          "lines": "35",
+          "statement": "System.out.println(\"Robot path (row,col): \" + aStar(grid, new int[]{0, 0}, new int[]{3, 3}));",
+          "explanation": "Writes the result or demonstration label to standard output. Assessment answers must match the required output exactly."
+        },
+        {
+          "lines": "37",
+          "statement": "section(\"3. Dijkstra (road network)\");",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "38",
+          "statement": "Map<String, Map<String, Integer>> roads = new HashMap<>();",
+          "explanation": "Creates lookup state for previously seen values or counts. Linked variants also preserve an iteration order."
+        },
+        {
+          "lines": "39",
+          "statement": "addRoad(roads, \"Home\", \"Mall\", 4);",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "40",
+          "statement": "addRoad(roads, \"Home\", \"Office\", 2);",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "41",
+          "statement": "addRoad(roads, \"Office\", \"Mall\", 1);",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "42",
+          "statement": "addRoad(roads, \"Mall\", \"Airport\", 5);",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "43",
+          "statement": "addRoad(roads, \"Office\", \"Airport\", 8);",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "44",
+          "statement": "System.out.println(\"Shortest Home->Airport (minutes): \" + dijkstra(roads, \"Home\").get(\"Airport\"));",
+          "explanation": "Writes the result or demonstration label to standard output. Assessment answers must match the required output exactly."
+        },
+        {
+          "lines": "46",
+          "statement": "section(\"4. Two Sum (gift card)\");",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "47",
+          "statement": "int[] prices = {15, 40, 25, 10, 60};",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "48",
+          "statement": "System.out.println(\"Pick two items totalling 65 -> indices \" + Arrays.toString(twoSum(prices, 65)));",
+          "explanation": "Writes the result or demonstration label to standard output. Assessment answers must match the required output exactly."
+        },
+        {
+          "lines": "50",
+          "statement": "section(\"5. Sliding Window (unique request ids)\");",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "51",
+          "statement": "System.out.println(\"Longest run without repeat in \\\"abcabcbb\\\": \" + longestUniqueWindow(\"abcabcbb\"));",
+          "explanation": "Writes the result or demonstration label to standard output. Assessment answers must match the required output exactly."
+        },
+        {
+          "lines": "53",
+          "statement": "section(\"6. Binary Search (git bisect)\");",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "54",
+          "statement": "boolean[] buildIsBad = {false, false, false, false, true, true, true, true};",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "55",
+          "statement": "System.out.println(\"First bad build index: \" + firstBadBuild(buildIsBad));",
+          "explanation": "Writes the result or demonstration label to standard output. Assessment answers must match the required output exactly."
+        },
+        {
+          "lines": "57",
+          "statement": "section(\"7. Merge Intervals (calendar)\");",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "58",
+          "statement": "int[][] meetings = {{9, 11}, {10, 12}, {14, 15}, {15, 17}, {20, 21}};",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "59",
+          "statement": "System.out.println(\"Busy blocks: \" + Arrays.deepToString(mergeIntervals(meetings)));",
+          "explanation": "Writes the result or demonstration label to standard output. Assessment answers must match the required output exactly."
+        },
+        {
+          "lines": "61",
+          "statement": "section(\"8. Topological Sort (build order)\");",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "62",
+          "statement": "Map<String, List<String>> deps = new LinkedHashMap<>(); // module -> modules it depends on",
+          "explanation": "module -> modules it depends on"
+        },
+        {
+          "lines": "63",
+          "statement": "deps.put(\"app\", List.of(\"ui\", \"network\"));",
+          "explanation": "Records or updates this key-value association so later steps can reuse the stored information."
+        },
+        {
+          "lines": "64",
+          "statement": "deps.put(\"ui\", List.of(\"core\"));",
+          "explanation": "Records or updates this key-value association so later steps can reuse the stored information."
+        },
+        {
+          "lines": "65",
+          "statement": "deps.put(\"network\", List.of(\"core\"));",
+          "explanation": "Records or updates this key-value association so later steps can reuse the stored information."
+        },
+        {
+          "lines": "66",
+          "statement": "deps.put(\"core\", List.of());",
+          "explanation": "Records or updates this key-value association so later steps can reuse the stored information."
+        },
+        {
+          "lines": "67",
+          "statement": "System.out.println(\"Build order: \" + buildOrder(deps));",
+          "explanation": "Writes the result or demonstration label to standard output. Assessment answers must match the required output exactly."
+        },
+        {
+          "lines": "69",
+          "statement": "section(\"9. Union-Find (friend groups)\");",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "70",
+          "statement": "UnionFind uf = new UnionFind(6);",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "71",
+          "statement": "uf.union(0, 1);",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "72",
+          "statement": "uf.union(1, 2);",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "73",
+          "statement": "uf.union(3, 4);",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "74",
+          "statement": "System.out.println(\"Groups among 6 users: \" + uf.components());",
+          "explanation": "Writes the result or demonstration label to standard output. Assessment answers must match the required output exactly."
+        },
+        {
+          "lines": "75",
+          "statement": "System.out.println(\"User 0 and 2 connected? \" + uf.connected(0, 2));",
+          "explanation": "Writes the result or demonstration label to standard output. Assessment answers must match the required output exactly."
+        },
+        {
+          "lines": "76",
+          "statement": "System.out.println(\"User 2 and 3 connected? \" + uf.connected(2, 3));",
+          "explanation": "Writes the result or demonstration label to standard output. Assessment answers must match the required output exactly."
+        },
+        {
+          "lines": "78",
+          "statement": "section(\"10. LRU Cache (browser cache)\");",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "79",
+          "statement": "LRUCache<String, String> cache = new LRUCache<>(2);",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "80",
+          "statement": "cache.put(\"a.com\", \"pageA\");",
+          "explanation": "Records or updates this key-value association so later steps can reuse the stored information."
+        },
+        {
+          "lines": "81",
+          "statement": "cache.put(\"b.com\", \"pageB\");",
+          "explanation": "Records or updates this key-value association so later steps can reuse the stored information."
+        },
+        {
+          "lines": "82",
+          "statement": "cache.get(\"a.com\");              // a.com becomes most recent",
+          "explanation": "a.com becomes most recent"
+        },
+        {
+          "lines": "83",
+          "statement": "cache.put(\"c.com\", \"pageC\");     // evicts b.com",
+          "explanation": "evicts b.com"
+        },
+        {
+          "lines": "84",
+          "statement": "System.out.println(\"Cache keys (oldest->newest): \" + cache.keys());",
+          "explanation": "Writes the result or demonstration label to standard output. Assessment answers must match the required output exactly."
+        },
+        {
+          "lines": "85",
+          "statement": "System.out.println(\"b.com cached? \" + (cache.get(\"b.com\") != null));",
+          "explanation": "Writes the result or demonstration label to standard output. Assessment answers must match the required output exactly."
+        },
+        {
+          "lines": "87",
+          "statement": "section(\"11. Top-K Frequent (trending hashtags)\");",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "88",
+          "statement": "String[] tags = {\"#java\", \"#dsa\", \"#java\", \"#ai\", \"#dsa\", \"#java\", \"#ai\", \"#news\"};",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "89",
+          "statement": "System.out.println(\"Top 2 trending: \" + topKFrequent(tags, 2));",
+          "explanation": "Writes the result or demonstration label to standard output. Assessment answers must match the required output exactly."
+        },
+        {
+          "lines": "91",
+          "statement": "section(\"12. 0/1 Knapsack (budget shopping)\");",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "92",
+          "statement": "int[] cost = {20, 30, 50};",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "93",
+          "statement": "int[] value = {60, 90, 120}; // happiness score",
+          "explanation": "happiness score"
+        },
+        {
+          "lines": "94",
+          "statement": "System.out.println(\"Max happiness with budget 80: \" + knapsack(cost, value, 80));",
+          "explanation": "Writes the result or demonstration label to standard output. Assessment answers must match the required output exactly."
+        },
+        {
+          "lines": "96",
+          "statement": "section(\"13. Trie (autocomplete)\");",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "97",
+          "statement": "Trie trie = new Trie();",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "98",
+          "statement": "for (String w : new String[]{\"apple\", \"app\", \"application\", \"apt\", \"banana\"}) trie.insert(w);",
+          "explanation": "Repeats the body for the elements or index range in this loop header. Track which variables change after each iteration."
+        },
+        {
+          "lines": "99",
+          "statement": "System.out.println(\"Suggestions for \\\"app\\\": \" + trie.withPrefix(\"app\"));",
+          "explanation": "Writes the result or demonstration label to standard output. Assessment answers must match the required output exactly."
+        },
+        {
+          "lines": "101",
+          "statement": "section(\"14. Merge K Sorted Lists (server logs)\");",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "102",
+          "statement": "List<List<Integer>> logs = List.of(",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "103",
+          "statement": "List.of(1, 4, 9),     // server A timestamps",
+          "explanation": "server A timestamps"
+        },
+        {
+          "lines": "104",
+          "statement": "List.of(2, 3, 10),    // server B",
+          "explanation": "server B"
+        },
+        {
+          "lines": "105",
+          "statement": "List.of(5, 6, 7));    // server C",
+          "explanation": "server C"
+        },
+        {
+          "lines": "106",
+          "statement": "System.out.println(\"Unified timeline: \" + mergeKSorted(logs));",
+          "explanation": "Writes the result or demonstration label to standard output. Assessment answers must match the required output exactly."
+        },
+        {
+          "lines": "109",
+          "statement": "private static void section(String title) {",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "110",
+          "statement": "System.out.println(\"\\n=== \" + title + \" ===\");",
+          "explanation": "Writes the result or demonstration label to standard output. Assessment answers must match the required output exactly."
+        }
+      ]
+    },
+    {
+      "id": "section-2",
+      "title": "1. Longest consecutive sequence",
+      "paragraphs": [
+        "Read the original example together with its author notes. The numbered reading aids explain line-level operations; the author notes and pattern explanation describe the algorithm. Shared imports, data types, and helpers remain in this codebook or in the complete source download."
+      ],
+      "notes": [
+        "O(n): only start counting from numbers that begin a run."
+      ],
+      "bullets": [
+        "A hash table stores facts about values already processed. Define exactly what each key and value represent. For Two Sum, check for the complement before inserting the current element so the same index cannot be used twice."
+      ],
+      "code": {
+        "language": "java",
+        "filename": "Main.java",
+        "value": "    // ---------------------------------------------------------------- 1\n    /** O(n): only start counting from numbers that begin a run. */\n    public static int longestConsecutive(int[] nums) {\n        if (nums == null || nums.length == 0) return 0;\n        Set<Integer> set = new HashSet<>();\n        for (int n : nums) set.add(n);\n\n        int best = 0;\n        for (int n : set) {\n            if (!set.contains(n - 1)) {\n                int cur = n, len = 1;\n                while (set.contains(cur + 1)) { cur++; len++; }\n                best = Math.max(best, len);\n            }\n        }\n        return best;\n    }\n",
+        "startLine": 113
+      },
+      "walkthrough": [
+        {
+          "lines": "115",
+          "statement": "public static int longestConsecutive(int[] nums) {",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "116",
+          "statement": "if (nums == null || nums.length == 0) return 0;",
+          "explanation": "Tests the displayed condition and takes this branch only when it is true. Compare the boundary operators carefully."
+        },
+        {
+          "lines": "117",
+          "statement": "Set<Integer> set = new HashSet<>();",
+          "explanation": "Creates lookup state for previously seen values or counts. Linked variants also preserve an iteration order."
+        },
+        {
+          "lines": "118",
+          "statement": "for (int n : nums) set.add(n);",
+          "explanation": "Repeats the body for the elements or index range in this loop header. Track which variables change after each iteration."
+        },
+        {
+          "lines": "120",
+          "statement": "int best = 0;",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "121",
+          "statement": "for (int n : set) {",
+          "explanation": "Repeats the body for the elements or index range in this loop header. Track which variables change after each iteration."
+        },
+        {
+          "lines": "122",
+          "statement": "if (!set.contains(n - 1)) {",
+          "explanation": "Tests the displayed condition and takes this branch only when it is true. Compare the boundary operators carefully."
+        },
+        {
+          "lines": "123",
+          "statement": "int cur = n, len = 1;",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "124",
+          "statement": "while (set.contains(cur + 1)) { cur++; len++; }",
+          "explanation": "Repeats while this condition remains true. Check how the body changes the condition so the loop eventually ends."
+        },
+        {
+          "lines": "125",
+          "statement": "best = Math.max(best, len);",
+          "explanation": "Keeps the better candidate according to the displayed minimum or maximum comparison."
+        },
+        {
+          "lines": "128",
+          "statement": "return best;",
+          "explanation": "Returns the shown expression to the caller. This ends the current method invocation, so later statements in that invocation do not run."
+        }
+      ]
+    },
+    {
+      "id": "section-3",
+      "title": "2. A* pathfinding",
+      "paragraphs": [
+        "Read the original example together with its author notes. The numbered reading aids explain line-level operations; the author notes and pattern explanation describe the algorithm. Shared imports, data types, and helpers remain in this codebook or in the complete source download."
+      ],
+      "notes": [
+        "Returns the path as \"row,col\" strings, or an empty list if unreachable."
+      ],
+      "bullets": [
+        "Dijkstra settles the smallest tentative distance and requires nonnegative weights. A* adds a heuristic to the known cost; the Manhattan heuristic matches a four-direction unit-cost grid. Stale queue entries must not overwrite a better path."
+      ],
+      "code": {
+        "language": "java",
+        "filename": "Main.java",
+        "value": "    // ---------------------------------------------------------------- 2\n    static class Node {\n        final int x, y, g, f;\n        Node parent;\n\n        Node(int x, int y, int g, int h) {\n            this.x = x; this.y = y; this.g = g; this.f = g + h;\n        }\n    }\n\n    /** Returns the path as \"row,col\" strings, or an empty list if unreachable. */\n    public static List<String> aStar(int[][] grid, int[] start, int[] goal) {\n        PriorityQueue<Node> open = new PriorityQueue<>(Comparator.comparingInt((Node n) -> n.f));\n        Map<String, Integer> bestG = new HashMap<>();\n        open.add(new Node(start[0], start[1], 0, manhattan(start[0], start[1], goal)));\n        bestG.put(start[0] + \",\" + start[1], 0);\n\n        int[][] dirs = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};\n        while (!open.isEmpty()) {\n            Node cur = open.poll();\n            if (cur.x == goal[0] && cur.y == goal[1]) return reconstructPath(cur);\n            if (cur.g > bestG.getOrDefault(cur.x + \",\" + cur.y, Integer.MAX_VALUE)) continue; // stale entry\n\n            for (int[] d : dirs) {\n                int nx = cur.x + d[0], ny = cur.y + d[1];\n                if (!isFree(grid, nx, ny)) continue;\n                int g = cur.g + 1;\n                String key = nx + \",\" + ny;\n                if (g < bestG.getOrDefault(key, Integer.MAX_VALUE)) {\n                    bestG.put(key, g);\n                    Node next = new Node(nx, ny, g, manhattan(nx, ny, goal));\n                    next.parent = cur;\n                    open.add(next);\n                }\n            }\n        }\n        return Collections.emptyList();\n    }\n\n    private static int manhattan(int x, int y, int[] goal) {\n        return Math.abs(x - goal[0]) + Math.abs(y - goal[1]);\n    }\n\n    private static boolean isFree(int[][] grid, int x, int y) {\n        return x >= 0 && x < grid.length && y >= 0 && y < grid[0].length && grid[x][y] == 0;\n    }\n\n    private static List<String> reconstructPath(Node node) {\n        List<String> path = new ArrayList<>();\n        for (; node != null; node = node.parent) path.add(node.x + \",\" + node.y);\n        Collections.reverse(path);\n        return path;\n    }\n",
+        "startLine": 131
+      },
+      "walkthrough": [
+        {
+          "lines": "132",
+          "statement": "static class Node {",
+          "explanation": "Defines a data type used by this example. Its fields represent the state carried between operations."
+        },
+        {
+          "lines": "133",
+          "statement": "final int x, y, g, f;",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "134",
+          "statement": "Node parent;",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "136",
+          "statement": "Node(int x, int y, int g, int h) {",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "137",
+          "statement": "this.x = x; this.y = y; this.g = g; this.f = g + h;",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "142",
+          "statement": "public static List<String> aStar(int[][] grid, int[] start, int[] goal) {",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "143",
+          "statement": "PriorityQueue<Node> open = new PriorityQueue<>(Comparator.comparingInt((Node n) -> n.f));",
+          "explanation": "Creates a heap. The comparator determines which element is removed first; do not assume iteration over the heap is sorted."
+        },
+        {
+          "lines": "144",
+          "statement": "Map<String, Integer> bestG = new HashMap<>();",
+          "explanation": "Creates lookup state for previously seen values or counts. Linked variants also preserve an iteration order."
+        },
+        {
+          "lines": "145",
+          "statement": "open.add(new Node(start[0], start[1], 0, manhattan(start[0], start[1], goal)));",
+          "explanation": "Adds the shown value to the result or work collection. Check whether the collection preserves order or suppresses duplicates."
+        },
+        {
+          "lines": "146",
+          "statement": "bestG.put(start[0] + \",\" + start[1], 0);",
+          "explanation": "Records or updates this key-value association so later steps can reuse the stored information."
+        },
+        {
+          "lines": "148",
+          "statement": "int[][] dirs = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "149",
+          "statement": "while (!open.isEmpty()) {",
+          "explanation": "Repeats while this condition remains true. Check how the body changes the condition so the loop eventually ends."
+        },
+        {
+          "lines": "150",
+          "statement": "Node cur = open.poll();",
+          "explanation": "Removes the next pending item. The chosen queue, stack, or heap determines the processing order."
+        },
+        {
+          "lines": "151",
+          "statement": "if (cur.x == goal[0] && cur.y == goal[1]) return reconstructPath(cur);",
+          "explanation": "Tests the displayed condition and takes this branch only when it is true. Compare the boundary operators carefully."
+        },
+        {
+          "lines": "152",
+          "statement": "if (cur.g > bestG.getOrDefault(cur.x + \",\" + cur.y, Integer.MAX_VALUE)) continue; // stale entry",
+          "explanation": "stale entry"
+        },
+        {
+          "lines": "154",
+          "statement": "for (int[] d : dirs) {",
+          "explanation": "Repeats the body for the elements or index range in this loop header. Track which variables change after each iteration."
+        },
+        {
+          "lines": "155",
+          "statement": "int nx = cur.x + d[0], ny = cur.y + d[1];",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "156",
+          "statement": "if (!isFree(grid, nx, ny)) continue;",
+          "explanation": "Tests the displayed condition and takes this branch only when it is true. Compare the boundary operators carefully."
+        },
+        {
+          "lines": "157",
+          "statement": "int g = cur.g + 1;",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "158",
+          "statement": "String key = nx + \",\" + ny;",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "159",
+          "statement": "if (g < bestG.getOrDefault(key, Integer.MAX_VALUE)) {",
+          "explanation": "Tests the displayed condition and takes this branch only when it is true. Compare the boundary operators carefully."
+        },
+        {
+          "lines": "160",
+          "statement": "bestG.put(key, g);",
+          "explanation": "Records or updates this key-value association so later steps can reuse the stored information."
+        },
+        {
+          "lines": "161",
+          "statement": "Node next = new Node(nx, ny, g, manhattan(nx, ny, goal));",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "162",
+          "statement": "next.parent = cur;",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "163",
+          "statement": "open.add(next);",
+          "explanation": "Adds the shown value to the result or work collection. Check whether the collection preserves order or suppresses duplicates."
+        },
+        {
+          "lines": "167",
+          "statement": "return Collections.emptyList();",
+          "explanation": "Returns the shown expression to the caller. This ends the current method invocation, so later statements in that invocation do not run."
+        },
+        {
+          "lines": "170",
+          "statement": "private static int manhattan(int x, int y, int[] goal) {",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "171",
+          "statement": "return Math.abs(x - goal[0]) + Math.abs(y - goal[1]);",
+          "explanation": "Returns the shown expression to the caller. This ends the current method invocation, so later statements in that invocation do not run."
+        },
+        {
+          "lines": "174",
+          "statement": "private static boolean isFree(int[][] grid, int x, int y) {",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "175",
+          "statement": "return x >= 0 && x < grid.length && y >= 0 && y < grid[0].length && grid[x][y] == 0;",
+          "explanation": "Returns the shown expression to the caller. This ends the current method invocation, so later statements in that invocation do not run."
+        },
+        {
+          "lines": "178",
+          "statement": "private static List<String> reconstructPath(Node node) {",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "179",
+          "statement": "List<String> path = new ArrayList<>();",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "180",
+          "statement": "for (; node != null; node = node.parent) path.add(node.x + \",\" + node.y);",
+          "explanation": "Repeats the body for the elements or index range in this loop header. Track which variables change after each iteration."
+        },
+        {
+          "lines": "181",
+          "statement": "Collections.reverse(path);",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "182",
+          "statement": "return path;",
+          "explanation": "Returns the shown expression to the caller. This ends the current method invocation, so later statements in that invocation do not run."
+        }
+      ]
+    },
+    {
+      "id": "section-4",
+      "title": "3. Dijkstra shortest paths",
+      "paragraphs": [
+        "Read the original example together with its author notes. The numbered reading aids explain line-level operations; the author notes and pattern explanation describe the algorithm. Shared imports, data types, and helpers remain in this codebook or in the complete source download."
+      ],
+      "notes": [
+        "Shortest distance from source to every reachable node. O((V+E) log V)."
+      ],
+      "bullets": [
+        "Dijkstra settles the smallest tentative distance and requires nonnegative weights. A* adds a heuristic to the known cost; the Manhattan heuristic matches a four-direction unit-cost grid. Stale queue entries must not overwrite a better path."
+      ],
+      "code": {
+        "language": "java",
+        "filename": "Main.java",
+        "value": "    // ---------------------------------------------------------------- 3\n    static void addRoad(Map<String, Map<String, Integer>> g, String a, String b, int w) {\n        g.computeIfAbsent(a, k -> new HashMap<>()).put(b, w);\n        g.computeIfAbsent(b, k -> new HashMap<>()).put(a, w);\n    }\n\n    /** Shortest distance from source to every reachable node. O((V+E) log V). */\n    public static Map<String, Integer> dijkstra(Map<String, Map<String, Integer>> graph, String source) {\n        Map<String, Integer> dist = new HashMap<>();\n        PriorityQueue<Map.Entry<String, Integer>> pq =\n                new PriorityQueue<>(Map.Entry.comparingByValue());\n        pq.add(Map.entry(source, 0));\n\n        while (!pq.isEmpty()) {\n            var top = pq.poll();\n            String u = top.getKey();\n            if (dist.containsKey(u)) continue;\n            dist.put(u, top.getValue());\n            for (var edge : graph.getOrDefault(u, Map.of()).entrySet()) {\n                if (!dist.containsKey(edge.getKey())) {\n                    pq.add(Map.entry(edge.getKey(), top.getValue() + edge.getValue()));\n                }\n            }\n        }\n        return dist;\n    }\n",
+        "startLine": 185
+      },
+      "walkthrough": [
+        {
+          "lines": "186",
+          "statement": "static void addRoad(Map<String, Map<String, Integer>> g, String a, String b, int w) {",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "187",
+          "statement": "g.computeIfAbsent(a, k -> new HashMap<>()).put(b, w);",
+          "explanation": "Looks up this key and creates its initial mapped value only when absent, then uses the resulting value."
+        },
+        {
+          "lines": "188",
+          "statement": "g.computeIfAbsent(b, k -> new HashMap<>()).put(a, w);",
+          "explanation": "Looks up this key and creates its initial mapped value only when absent, then uses the resulting value."
+        },
+        {
+          "lines": "192",
+          "statement": "public static Map<String, Integer> dijkstra(Map<String, Map<String, Integer>> graph, String source) {",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "193",
+          "statement": "Map<String, Integer> dist = new HashMap<>();",
+          "explanation": "Creates lookup state for previously seen values or counts. Linked variants also preserve an iteration order."
+        },
+        {
+          "lines": "194",
+          "statement": "PriorityQueue<Map.Entry<String, Integer>> pq =",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "195",
+          "statement": "new PriorityQueue<>(Map.Entry.comparingByValue());",
+          "explanation": "Creates a heap. The comparator determines which element is removed first; do not assume iteration over the heap is sorted."
+        },
+        {
+          "lines": "196",
+          "statement": "pq.add(Map.entry(source, 0));",
+          "explanation": "Adds the shown value to the result or work collection. Check whether the collection preserves order or suppresses duplicates."
+        },
+        {
+          "lines": "198",
+          "statement": "while (!pq.isEmpty()) {",
+          "explanation": "Repeats while this condition remains true. Check how the body changes the condition so the loop eventually ends."
+        },
+        {
+          "lines": "199",
+          "statement": "var top = pq.poll();",
+          "explanation": "Removes the next pending item. The chosen queue, stack, or heap determines the processing order."
+        },
+        {
+          "lines": "200",
+          "statement": "String u = top.getKey();",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "201",
+          "statement": "if (dist.containsKey(u)) continue;",
+          "explanation": "Tests the displayed condition and takes this branch only when it is true. Compare the boundary operators carefully."
+        },
+        {
+          "lines": "202",
+          "statement": "dist.put(u, top.getValue());",
+          "explanation": "Records or updates this key-value association so later steps can reuse the stored information."
+        },
+        {
+          "lines": "203",
+          "statement": "for (var edge : graph.getOrDefault(u, Map.of()).entrySet()) {",
+          "explanation": "Repeats the body for the elements or index range in this loop header. Track which variables change after each iteration."
+        },
+        {
+          "lines": "204",
+          "statement": "if (!dist.containsKey(edge.getKey())) {",
+          "explanation": "Tests the displayed condition and takes this branch only when it is true. Compare the boundary operators carefully."
+        },
+        {
+          "lines": "205",
+          "statement": "pq.add(Map.entry(edge.getKey(), top.getValue() + edge.getValue()));",
+          "explanation": "Adds the shown value to the result or work collection. Check whether the collection preserves order or suppresses duplicates."
+        },
+        {
+          "lines": "209",
+          "statement": "return dist;",
+          "explanation": "Returns the shown expression to the caller. This ends the current method invocation, so later statements in that invocation do not run."
+        }
+      ]
+    },
+    {
+      "id": "section-5",
+      "title": "4. Two Sum",
+      "paragraphs": [
+        "Read the original example together with its author notes. The numbered reading aids explain line-level operations; the author notes and pattern explanation describe the algorithm. Shared imports, data types, and helpers remain in this codebook or in the complete source download."
+      ],
+      "notes": [
+        "O(n): remember what we've seen, look for the complement."
+      ],
+      "bullets": [
+        "A hash table stores facts about values already processed. Define exactly what each key and value represent. For Two Sum, check for the complement before inserting the current element so the same index cannot be used twice."
+      ],
+      "code": {
+        "language": "java",
+        "filename": "Main.java",
+        "value": "    // ---------------------------------------------------------------- 4\n    /** O(n): remember what we've seen, look for the complement. */\n    public static int[] twoSum(int[] nums, int target) {\n        Map<Integer, Integer> seen = new HashMap<>();\n        for (int i = 0; i < nums.length; i++) {\n            Integer j = seen.get(target - nums[i]);\n            if (j != null) return new int[]{j, i};\n            seen.put(nums[i], i);\n        }\n        return new int[0];\n    }\n",
+        "startLine": 212
+      },
+      "walkthrough": [
+        {
+          "lines": "214",
+          "statement": "public static int[] twoSum(int[] nums, int target) {",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "215",
+          "statement": "Map<Integer, Integer> seen = new HashMap<>();",
+          "explanation": "Creates lookup state for previously seen values or counts. Linked variants also preserve an iteration order."
+        },
+        {
+          "lines": "216",
+          "statement": "for (int i = 0; i < nums.length; i++) {",
+          "explanation": "Repeats the body for the elements or index range in this loop header. Track which variables change after each iteration."
+        },
+        {
+          "lines": "217",
+          "statement": "Integer j = seen.get(target - nums[i]);",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "218",
+          "statement": "if (j != null) return new int[]{j, i};",
+          "explanation": "Tests the displayed condition and takes this branch only when it is true. Compare the boundary operators carefully."
+        },
+        {
+          "lines": "219",
+          "statement": "seen.put(nums[i], i);",
+          "explanation": "Records or updates this key-value association so later steps can reuse the stored information."
+        },
+        {
+          "lines": "221",
+          "statement": "return new int[0];",
+          "explanation": "Returns the shown expression to the caller. This ends the current method invocation, so later statements in that invocation do not run."
+        }
+      ]
+    },
+    {
+      "id": "section-6",
+      "title": "5. Sliding window",
+      "paragraphs": [
+        "Read the original example together with its author notes. The numbered reading aids explain line-level operations; the author notes and pattern explanation describe the algorithm. Shared imports, data types, and helpers remain in this codebook or in the complete source download."
+      ],
+      "notes": [
+        "Longest substring without repeating characters. O(n)."
+      ],
+      "bullets": [
+        "Maintain a contiguous interval whose invariant is satisfied. Grow the right boundary; when a repeat appears, advance the left boundary enough to restore uniqueness. Each pointer moves only forward, so nested-looking loops can still take linear time."
+      ],
+      "code": {
+        "language": "java",
+        "filename": "Main.java",
+        "value": "    // ---------------------------------------------------------------- 5\n    /** Longest substring without repeating characters. O(n). */\n    public static int longestUniqueWindow(String s) {\n        Map<Character, Integer> last = new HashMap<>();\n        int best = 0, left = 0;\n        for (int right = 0; right < s.length(); right++) {\n            Integer prev = last.put(s.charAt(right), right);\n            if (prev != null && prev >= left) left = prev + 1;\n            best = Math.max(best, right - left + 1);\n        }\n        return best;\n    }\n",
+        "startLine": 224
+      },
+      "walkthrough": [
+        {
+          "lines": "226",
+          "statement": "public static int longestUniqueWindow(String s) {",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "227",
+          "statement": "Map<Character, Integer> last = new HashMap<>();",
+          "explanation": "Creates lookup state for previously seen values or counts. Linked variants also preserve an iteration order."
+        },
+        {
+          "lines": "228",
+          "statement": "int best = 0, left = 0;",
+          "explanation": "Updates a search or window boundary. The next iteration must still preserve the ordering or window invariant."
+        },
+        {
+          "lines": "229",
+          "statement": "for (int right = 0; right < s.length(); right++) {",
+          "explanation": "Repeats the body for the elements or index range in this loop header. Track which variables change after each iteration."
+        },
+        {
+          "lines": "230",
+          "statement": "Integer prev = last.put(s.charAt(right), right);",
+          "explanation": "Records or updates this key-value association so later steps can reuse the stored information."
+        },
+        {
+          "lines": "231",
+          "statement": "if (prev != null && prev >= left) left = prev + 1;",
+          "explanation": "Tests the displayed condition and takes this branch only when it is true. Compare the boundary operators carefully."
+        },
+        {
+          "lines": "232",
+          "statement": "best = Math.max(best, right - left + 1);",
+          "explanation": "Keeps the better candidate according to the displayed minimum or maximum comparison."
+        },
+        {
+          "lines": "234",
+          "statement": "return best;",
+          "explanation": "Returns the shown expression to the caller. This ends the current method invocation, so later statements in that invocation do not run."
+        }
+      ]
+    },
+    {
+      "id": "section-7",
+      "title": "6. Binary search",
+      "paragraphs": [
+        "Read the original example together with its author notes. The numbered reading aids explain line-level operations; the author notes and pattern explanation describe the algorithm. Shared imports, data types, and helpers remain in this codebook or in the complete source download."
+      ],
+      "notes": [
+        "Builds are good...good,bad...bad. Find the first bad one in O(log n)."
+      ],
+      "bullets": [
+        "Keep a precise boundary invariant. For a first-true search, save a true midpoint as a candidate and continue to its left. An empty input or all-false predicate must have a documented missing-result value."
+      ],
+      "code": {
+        "language": "java",
+        "filename": "Main.java",
+        "value": "    // ---------------------------------------------------------------- 6\n    /** Builds are good...good,bad...bad. Find the first bad one in O(log n). */\n    public static int firstBadBuild(boolean[] bad) {\n        int lo = 0, hi = bad.length - 1, ans = -1;\n        while (lo <= hi) {\n            int mid = lo + (hi - lo) / 2;\n            if (bad[mid]) { ans = mid; hi = mid - 1; }\n            else lo = mid + 1;\n        }\n        return ans;\n    }\n",
+        "startLine": 237
+      },
+      "walkthrough": [
+        {
+          "lines": "239",
+          "statement": "public static int firstBadBuild(boolean[] bad) {",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "240",
+          "statement": "int lo = 0, hi = bad.length - 1, ans = -1;",
+          "explanation": "Updates a search or window boundary. The next iteration must still preserve the ordering or window invariant."
+        },
+        {
+          "lines": "241",
+          "statement": "while (lo <= hi) {",
+          "explanation": "Repeats while this condition remains true. Check how the body changes the condition so the loop eventually ends."
+        },
+        {
+          "lines": "242",
+          "statement": "int mid = lo + (hi - lo) / 2;",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "243",
+          "statement": "if (bad[mid]) { ans = mid; hi = mid - 1; }",
+          "explanation": "Tests the displayed condition and takes this branch only when it is true. Compare the boundary operators carefully."
+        },
+        {
+          "lines": "244",
+          "statement": "else lo = mid + 1;",
+          "explanation": "Updates a search or window boundary. The next iteration must still preserve the ordering or window invariant."
+        },
+        {
+          "lines": "246",
+          "statement": "return ans;",
+          "explanation": "Returns the shown expression to the caller. This ends the current method invocation, so later statements in that invocation do not run."
+        }
+      ]
+    },
+    {
+      "id": "section-8",
+      "title": "7. Merge intervals",
+      "paragraphs": [
+        "Read the original example together with its author notes. The numbered reading aids explain line-level operations; the author notes and pattern explanation describe the algorithm. Shared imports, data types, and helpers remain in this codebook or in the complete source download."
+      ],
+      "notes": [],
+      "bullets": [
+        "Sort by starting position, then compare the next start with the active end. Decide whether touching endpoints count as overlap: [1, 3] and [3, 5] merge for closed intervals but may be separate for half-open appointments."
+      ],
+      "code": {
+        "language": "java",
+        "filename": "Main.java",
+        "value": "    // ---------------------------------------------------------------- 7\n    public static int[][] mergeIntervals(int[][] intervals) {\n        if (intervals.length == 0) return new int[0][];\n        int[][] sorted = intervals.clone();\n        Arrays.sort(sorted, Comparator.comparingInt(a -> a[0]));\n\n        List<int[]> merged = new ArrayList<>();\n        int[] cur = sorted[0].clone();\n        for (int i = 1; i < sorted.length; i++) {\n            if (sorted[i][0] <= cur[1]) cur[1] = Math.max(cur[1], sorted[i][1]);\n            else { merged.add(cur); cur = sorted[i].clone(); }\n        }\n        merged.add(cur);\n        return merged.toArray(new int[0][]);\n    }\n",
+        "startLine": 249
+      },
+      "walkthrough": [
+        {
+          "lines": "250",
+          "statement": "public static int[][] mergeIntervals(int[][] intervals) {",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "251",
+          "statement": "if (intervals.length == 0) return new int[0][];",
+          "explanation": "Tests the displayed condition and takes this branch only when it is true. Compare the boundary operators carefully."
+        },
+        {
+          "lines": "252",
+          "statement": "int[][] sorted = intervals.clone();",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "253",
+          "statement": "Arrays.sort(sorted, Comparator.comparingInt(a -> a[0]));",
+          "explanation": "Sorts the supplied array or list in place. Notice whether the caller first made a copy."
+        },
+        {
+          "lines": "255",
+          "statement": "List<int[]> merged = new ArrayList<>();",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "256",
+          "statement": "int[] cur = sorted[0].clone();",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "257",
+          "statement": "for (int i = 1; i < sorted.length; i++) {",
+          "explanation": "Repeats the body for the elements or index range in this loop header. Track which variables change after each iteration."
+        },
+        {
+          "lines": "258",
+          "statement": "if (sorted[i][0] <= cur[1]) cur[1] = Math.max(cur[1], sorted[i][1]);",
+          "explanation": "Tests the displayed condition and takes this branch only when it is true. Compare the boundary operators carefully."
+        },
+        {
+          "lines": "259",
+          "statement": "else { merged.add(cur); cur = sorted[i].clone(); }",
+          "explanation": "Adds the shown value to the result or work collection. Check whether the collection preserves order or suppresses duplicates."
+        },
+        {
+          "lines": "261",
+          "statement": "merged.add(cur);",
+          "explanation": "Adds the shown value to the result or work collection. Check whether the collection preserves order or suppresses duplicates."
+        },
+        {
+          "lines": "262",
+          "statement": "return merged.toArray(new int[0][]);",
+          "explanation": "Returns the shown expression to the caller. This ends the current method invocation, so later statements in that invocation do not run."
+        }
+      ]
+    },
+    {
+      "id": "section-9",
+      "title": "8. Topological sort",
+      "paragraphs": [
+        "Read the original example together with its author notes. The numbered reading aids explain line-level operations; the author notes and pattern explanation describe the algorithm. Shared imports, data types, and helpers remain in this codebook or in the complete source download."
+      ],
+      "notes": [
+        "Kahn's algorithm. Throws if there is a circular dependency."
+      ],
+      "bullets": [
+        "Indegree counts unfinished prerequisites. Start with zero-indegree vertices, emit one, and reduce its dependents. If fewer vertices are emitted than exist, a cycle prevents a valid complete order."
+      ],
+      "code": {
+        "language": "java",
+        "filename": "Main.java",
+        "value": "    // ---------------------------------------------------------------- 8\n    /** Kahn's algorithm. Throws if there is a circular dependency. */\n    public static List<String> buildOrder(Map<String, List<String>> deps) {\n        Map<String, Integer> indegree = new LinkedHashMap<>();\n        Map<String, List<String>> dependents = new HashMap<>();\n        for (var e : deps.entrySet()) {\n            indegree.putIfAbsent(e.getKey(), 0);\n            for (String d : e.getValue()) {\n                indegree.putIfAbsent(d, 0);\n                indegree.merge(e.getKey(), 1, Integer::sum);\n                dependents.computeIfAbsent(d, k -> new ArrayList<>()).add(e.getKey());\n            }\n        }\n        Deque<String> ready = new ArrayDeque<>();\n        indegree.forEach((k, v) -> { if (v == 0) ready.add(k); });\n\n        List<String> order = new ArrayList<>();\n        while (!ready.isEmpty()) {\n            String m = ready.poll();\n            order.add(m);\n            for (String next : dependents.getOrDefault(m, List.of())) {\n                if (indegree.merge(next, -1, Integer::sum) == 0) ready.add(next);\n            }\n        }\n        if (order.size() != indegree.size()) throw new IllegalStateException(\"Circular dependency!\");\n        return order;\n    }\n",
+        "startLine": 265
+      },
+      "walkthrough": [
+        {
+          "lines": "267",
+          "statement": "public static List<String> buildOrder(Map<String, List<String>> deps) {",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "268",
+          "statement": "Map<String, Integer> indegree = new LinkedHashMap<>();",
+          "explanation": "Creates lookup state for previously seen values or counts. Linked variants also preserve an iteration order."
+        },
+        {
+          "lines": "269",
+          "statement": "Map<String, List<String>> dependents = new HashMap<>();",
+          "explanation": "Creates lookup state for previously seen values or counts. Linked variants also preserve an iteration order."
+        },
+        {
+          "lines": "270",
+          "statement": "for (var e : deps.entrySet()) {",
+          "explanation": "Repeats the body for the elements or index range in this loop header. Track which variables change after each iteration."
+        },
+        {
+          "lines": "271",
+          "statement": "indegree.putIfAbsent(e.getKey(), 0);",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "272",
+          "statement": "for (String d : e.getValue()) {",
+          "explanation": "Repeats the body for the elements or index range in this loop header. Track which variables change after each iteration."
+        },
+        {
+          "lines": "273",
+          "statement": "indegree.putIfAbsent(d, 0);",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "274",
+          "statement": "indegree.merge(e.getKey(), 1, Integer::sum);",
+          "explanation": "Records or updates this key-value association so later steps can reuse the stored information."
+        },
+        {
+          "lines": "275",
+          "statement": "dependents.computeIfAbsent(d, k -> new ArrayList<>()).add(e.getKey());",
+          "explanation": "Looks up this key and creates its initial mapped value only when absent, then uses the resulting value."
+        },
+        {
+          "lines": "278",
+          "statement": "Deque<String> ready = new ArrayDeque<>();",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "279",
+          "statement": "indegree.forEach((k, v) -> { if (v == 0) ready.add(k); });",
+          "explanation": "Adds the shown value to the result or work collection. Check whether the collection preserves order or suppresses duplicates."
+        },
+        {
+          "lines": "281",
+          "statement": "List<String> order = new ArrayList<>();",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "282",
+          "statement": "while (!ready.isEmpty()) {",
+          "explanation": "Repeats while this condition remains true. Check how the body changes the condition so the loop eventually ends."
+        },
+        {
+          "lines": "283",
+          "statement": "String m = ready.poll();",
+          "explanation": "Removes the next pending item. The chosen queue, stack, or heap determines the processing order."
+        },
+        {
+          "lines": "284",
+          "statement": "order.add(m);",
+          "explanation": "Adds the shown value to the result or work collection. Check whether the collection preserves order or suppresses duplicates."
+        },
+        {
+          "lines": "285",
+          "statement": "for (String next : dependents.getOrDefault(m, List.of())) {",
+          "explanation": "Repeats the body for the elements or index range in this loop header. Track which variables change after each iteration."
+        },
+        {
+          "lines": "286",
+          "statement": "if (indegree.merge(next, -1, Integer::sum) == 0) ready.add(next);",
+          "explanation": "Tests the displayed condition and takes this branch only when it is true. Compare the boundary operators carefully."
+        },
+        {
+          "lines": "289",
+          "statement": "if (order.size() != indegree.size()) throw new IllegalStateException(\"Circular dependency!\");",
+          "explanation": "Tests the displayed condition and takes this branch only when it is true. Compare the boundary operators carefully."
+        },
+        {
+          "lines": "290",
+          "statement": "return order;",
+          "explanation": "Returns the shown expression to the caller. This ends the current method invocation, so later statements in that invocation do not run."
+        }
+      ]
+    },
+    {
+      "id": "section-10",
+      "title": "9. Union-Find",
+      "paragraphs": [
+        "Read the original example together with its author notes. The numbered reading aids explain line-level operations; the author notes and pattern explanation describe the algorithm. Shared imports, data types, and helpers remain in this codebook or in the complete source download."
+      ],
+      "notes": [],
+      "bullets": [
+        "Every set has a representative root. Path compression shortens future searches, while rank or size prevents long chains during union. Decrease the component count only when two different roots are joined."
+      ],
+      "code": {
+        "language": "java",
+        "filename": "Main.java",
+        "value": "    // ---------------------------------------------------------------- 9\n    static class UnionFind {\n        private final int[] parent, rank;\n        private int components;\n\n        UnionFind(int n) {\n            parent = new int[n];\n            rank = new int[n];\n            components = n;\n            for (int i = 0; i < n; i++) parent[i] = i;\n        }\n\n        int find(int x) {\n            while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; }\n            return x;\n        }\n\n        void union(int a, int b) {\n            int ra = find(a), rb = find(b);\n            if (ra == rb) return;\n            if (rank[ra] < rank[rb]) { int t = ra; ra = rb; rb = t; }\n            parent[rb] = ra;\n            if (rank[ra] == rank[rb]) rank[ra]++;\n            components--;\n        }\n\n        boolean connected(int a, int b) { return find(a) == find(b); }\n        int components() { return components; }\n    }\n",
+        "startLine": 293
+      },
+      "walkthrough": [
+        {
+          "lines": "294",
+          "statement": "static class UnionFind {",
+          "explanation": "Defines a data type used by this example. Its fields represent the state carried between operations."
+        },
+        {
+          "lines": "295",
+          "statement": "private final int[] parent, rank;",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "296",
+          "statement": "private int components;",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "298",
+          "statement": "UnionFind(int n) {",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "299",
+          "statement": "parent = new int[n];",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "300",
+          "statement": "rank = new int[n];",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "301",
+          "statement": "components = n;",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "302",
+          "statement": "for (int i = 0; i < n; i++) parent[i] = i;",
+          "explanation": "Repeats the body for the elements or index range in this loop header. Track which variables change after each iteration."
+        },
+        {
+          "lines": "305",
+          "statement": "int find(int x) {",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "306",
+          "statement": "while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; }",
+          "explanation": "Repeats while this condition remains true. Check how the body changes the condition so the loop eventually ends."
+        },
+        {
+          "lines": "307",
+          "statement": "return x;",
+          "explanation": "Returns the shown expression to the caller. This ends the current method invocation, so later statements in that invocation do not run."
+        },
+        {
+          "lines": "310",
+          "statement": "void union(int a, int b) {",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "311",
+          "statement": "int ra = find(a), rb = find(b);",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "312",
+          "statement": "if (ra == rb) return;",
+          "explanation": "Tests the displayed condition and takes this branch only when it is true. Compare the boundary operators carefully."
+        },
+        {
+          "lines": "313",
+          "statement": "if (rank[ra] < rank[rb]) { int t = ra; ra = rb; rb = t; }",
+          "explanation": "Tests the displayed condition and takes this branch only when it is true. Compare the boundary operators carefully."
+        },
+        {
+          "lines": "314",
+          "statement": "parent[rb] = ra;",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "315",
+          "statement": "if (rank[ra] == rank[rb]) rank[ra]++;",
+          "explanation": "Tests the displayed condition and takes this branch only when it is true. Compare the boundary operators carefully."
+        },
+        {
+          "lines": "316",
+          "statement": "components--;",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "319",
+          "statement": "boolean connected(int a, int b) { return find(a) == find(b); }",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "320",
+          "statement": "int components() { return components; }",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        }
+      ]
+    },
+    {
+      "id": "section-11",
+      "title": "10. LRU cache",
+      "paragraphs": [
+        "Read the original example together with its author notes. The numbered reading aids explain line-level operations; the author notes and pattern explanation describe the algorithm. Shared imports, data types, and helpers remain in this codebook or in the complete source download."
+      ],
+      "notes": [],
+      "bullets": [],
+      "code": {
+        "language": "java",
+        "filename": "Main.java",
+        "value": "    // ---------------------------------------------------------------- 10\n    static class LRUCache<K, V> {\n        private final int capacity;\n        private final LinkedHashMap<K, V> map;\n\n        LRUCache(int capacity) {\n            this.capacity = capacity;\n            this.map = new LinkedHashMap<>(16, 0.75f, true) { // access-order\n                @Override protected boolean removeEldestEntry(Map.Entry<K, V> eldest) {\n                    return size() > LRUCache.this.capacity;\n                }\n            };\n        }\n\n        V get(K key) { return map.get(key); }\n        void put(K key, V value) { map.put(key, value); }\n        List<K> keys() { return new ArrayList<>(map.keySet()); }\n    }\n",
+        "startLine": 323
+      },
+      "walkthrough": [
+        {
+          "lines": "324",
+          "statement": "static class LRUCache<K, V> {",
+          "explanation": "Defines a data type used by this example. Its fields represent the state carried between operations."
+        },
+        {
+          "lines": "325",
+          "statement": "private final int capacity;",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "326",
+          "statement": "private final LinkedHashMap<K, V> map;",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "328",
+          "statement": "LRUCache(int capacity) {",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "329",
+          "statement": "this.capacity = capacity;",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "330",
+          "statement": "this.map = new LinkedHashMap<>(16, 0.75f, true) { // access-order",
+          "explanation": "access-order"
+        },
+        {
+          "lines": "332",
+          "statement": "return size() > LRUCache.this.capacity;",
+          "explanation": "Returns the shown expression to the caller. This ends the current method invocation, so later statements in that invocation do not run."
+        },
+        {
+          "lines": "337",
+          "statement": "V get(K key) { return map.get(key); }",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "338",
+          "statement": "void put(K key, V value) { map.put(key, value); }",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "339",
+          "statement": "List<K> keys() { return new ArrayList<>(map.keySet()); }",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        }
+      ]
+    },
+    {
+      "id": "section-12",
+      "title": "11. Top-K frequency",
+      "paragraphs": [
+        "Read the original example together with its author notes. The numbered reading aids explain line-level operations; the author notes and pattern explanation describe the algorithm. Shared imports, data types, and helpers remain in this codebook or in the complete source download."
+      ],
+      "notes": [
+        "Count with a map, keep the K largest with a min-heap. O(n log k)."
+      ],
+      "bullets": [
+        "A hash table stores facts about values already processed. Define exactly what each key and value represent. For Two Sum, check for the complement before inserting the current element so the same index cannot be used twice.",
+        "A heap exposes only the next highest-priority item. Keeping K largest candidates uses a min-heap: the smallest retained candidate is the one to discard. Iterating a PriorityQueue does not produce globally sorted output."
+      ],
+      "code": {
+        "language": "java",
+        "filename": "Main.java",
+        "value": "    // ---------------------------------------------------------------- 11\n    /** Count with a map, keep the K largest with a min-heap. O(n log k). */\n    public static List<String> topKFrequent(String[] items, int k) {\n        Map<String, Integer> counts = new HashMap<>();\n        for (String s : items) counts.merge(s, 1, Integer::sum);\n\n        PriorityQueue<Map.Entry<String, Integer>> heap =\n                new PriorityQueue<>(Map.Entry.comparingByValue());\n        for (var e : counts.entrySet()) {\n            heap.add(e);\n            if (heap.size() > k) heap.poll();\n        }\n        LinkedList<String> result = new LinkedList<>();\n        while (!heap.isEmpty()) result.addFirst(heap.poll().getKey());\n        return result;\n    }\n",
+        "startLine": 342
+      },
+      "walkthrough": [
+        {
+          "lines": "344",
+          "statement": "public static List<String> topKFrequent(String[] items, int k) {",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "345",
+          "statement": "Map<String, Integer> counts = new HashMap<>();",
+          "explanation": "Creates lookup state for previously seen values or counts. Linked variants also preserve an iteration order."
+        },
+        {
+          "lines": "346",
+          "statement": "for (String s : items) counts.merge(s, 1, Integer::sum);",
+          "explanation": "Repeats the body for the elements or index range in this loop header. Track which variables change after each iteration."
+        },
+        {
+          "lines": "348",
+          "statement": "PriorityQueue<Map.Entry<String, Integer>> heap =",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "349",
+          "statement": "new PriorityQueue<>(Map.Entry.comparingByValue());",
+          "explanation": "Creates a heap. The comparator determines which element is removed first; do not assume iteration over the heap is sorted."
+        },
+        {
+          "lines": "350",
+          "statement": "for (var e : counts.entrySet()) {",
+          "explanation": "Repeats the body for the elements or index range in this loop header. Track which variables change after each iteration."
+        },
+        {
+          "lines": "351",
+          "statement": "heap.add(e);",
+          "explanation": "Adds the shown value to the result or work collection. Check whether the collection preserves order or suppresses duplicates."
+        },
+        {
+          "lines": "352",
+          "statement": "if (heap.size() > k) heap.poll();",
+          "explanation": "Tests the displayed condition and takes this branch only when it is true. Compare the boundary operators carefully."
+        },
+        {
+          "lines": "354",
+          "statement": "LinkedList<String> result = new LinkedList<>();",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "355",
+          "statement": "while (!heap.isEmpty()) result.addFirst(heap.poll().getKey());",
+          "explanation": "Repeats while this condition remains true. Check how the body changes the condition so the loop eventually ends."
+        },
+        {
+          "lines": "356",
+          "statement": "return result;",
+          "explanation": "Returns the shown expression to the caller. This ends the current method invocation, so later statements in that invocation do not run."
+        }
+      ]
+    },
+    {
+      "id": "section-13",
+      "title": "12. 0/1 knapsack",
+      "paragraphs": [
+        "Read the original example together with its author notes. The numbered reading aids explain line-level operations; the author notes and pattern explanation describe the algorithm. Shared imports, data types, and helpers remain in this codebook or in the complete source download."
+      ],
+      "notes": [
+        "Classic 0/1 knapsack using a 1D DP array. O(n * budget)."
+      ],
+      "bullets": [
+        "Define the state in words before the recurrence, initialize the base cases, and choose an evaluation order that makes dependencies available. A descending capacity loop in one-dimensional 0/1 knapsack prevents selecting the same item again."
+      ],
+      "code": {
+        "language": "java",
+        "filename": "Main.java",
+        "value": "    // ---------------------------------------------------------------- 12\n    /** Classic 0/1 knapsack using a 1D DP array. O(n * budget). */\n    public static int knapsack(int[] cost, int[] value, int budget) {\n        int[] dp = new int[budget + 1];\n        for (int i = 0; i < cost.length; i++) {\n            for (int b = budget; b >= cost[i]; b--) {\n                dp[b] = Math.max(dp[b], dp[b - cost[i]] + value[i]);\n            }\n        }\n        return dp[budget];\n    }\n",
+        "startLine": 359
+      },
+      "walkthrough": [
+        {
+          "lines": "361",
+          "statement": "public static int knapsack(int[] cost, int[] value, int budget) {",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "362",
+          "statement": "int[] dp = new int[budget + 1];",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "363",
+          "statement": "for (int i = 0; i < cost.length; i++) {",
+          "explanation": "Repeats the body for the elements or index range in this loop header. Track which variables change after each iteration."
+        },
+        {
+          "lines": "364",
+          "statement": "for (int b = budget; b >= cost[i]; b--) {",
+          "explanation": "Repeats the body for the elements or index range in this loop header. Track which variables change after each iteration."
+        },
+        {
+          "lines": "365",
+          "statement": "dp[b] = Math.max(dp[b], dp[b - cost[i]] + value[i]);",
+          "explanation": "Keeps the better candidate according to the displayed minimum or maximum comparison."
+        },
+        {
+          "lines": "368",
+          "statement": "return dp[budget];",
+          "explanation": "Returns the shown expression to the caller. This ends the current method invocation, so later statements in that invocation do not run."
+        }
+      ]
+    },
+    {
+      "id": "section-14",
+      "title": "13. Trie autocomplete",
+      "paragraphs": [
+        "Read the original example together with its author notes. The numbered reading aids explain line-level operations; the author notes and pattern explanation describe the algorithm. Shared imports, data types, and helpers remain in this codebook or in the complete source download."
+      ],
+      "notes": [],
+      "bullets": [
+        "Each edge consumes one character. A terminal flag distinguishes a complete word from a prefix. Prefix search must first reach the prefix node, then enumerate descendants; copying output strings contributes to the cost."
+      ],
+      "code": {
+        "language": "java",
+        "filename": "Main.java",
+        "value": "    // ---------------------------------------------------------------- 13\n    static class Trie {\n        private static class TrieNode {\n            final Map<Character, TrieNode> next = new TreeMap<>();\n            boolean word;\n        }\n\n        private final TrieNode root = new TrieNode();\n\n        void insert(String w) {\n            TrieNode n = root;\n            for (char c : w.toCharArray()) n = n.next.computeIfAbsent(c, k -> new TrieNode());\n            n.word = true;\n        }\n\n        List<String> withPrefix(String prefix) {\n            TrieNode n = root;\n            for (char c : prefix.toCharArray()) {\n                n = n.next.get(c);\n                if (n == null) return List.of();\n            }\n            List<String> out = new ArrayList<>();\n            collect(n, new StringBuilder(prefix), out);\n            return out;\n        }\n\n        private void collect(TrieNode n, StringBuilder sb, List<String> out) {\n            if (n.word) out.add(sb.toString());\n            for (var e : n.next.entrySet()) {\n                sb.append(e.getKey());\n                collect(e.getValue(), sb, out);\n                sb.deleteCharAt(sb.length() - 1);\n            }\n        }\n    }\n",
+        "startLine": 371
+      },
+      "walkthrough": [
+        {
+          "lines": "372",
+          "statement": "static class Trie {",
+          "explanation": "Defines a data type used by this example. Its fields represent the state carried between operations."
+        },
+        {
+          "lines": "373",
+          "statement": "private static class TrieNode {",
+          "explanation": "Defines a data type used by this example. Its fields represent the state carried between operations."
+        },
+        {
+          "lines": "374",
+          "statement": "final Map<Character, TrieNode> next = new TreeMap<>();",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "375",
+          "statement": "boolean word;",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "378",
+          "statement": "private final TrieNode root = new TrieNode();",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "380",
+          "statement": "void insert(String w) {",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "381",
+          "statement": "TrieNode n = root;",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "382",
+          "statement": "for (char c : w.toCharArray()) n = n.next.computeIfAbsent(c, k -> new TrieNode());",
+          "explanation": "Repeats the body for the elements or index range in this loop header. Track which variables change after each iteration."
+        },
+        {
+          "lines": "383",
+          "statement": "n.word = true;",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "386",
+          "statement": "List<String> withPrefix(String prefix) {",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "387",
+          "statement": "TrieNode n = root;",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "388",
+          "statement": "for (char c : prefix.toCharArray()) {",
+          "explanation": "Repeats the body for the elements or index range in this loop header. Track which variables change after each iteration."
+        },
+        {
+          "lines": "389",
+          "statement": "n = n.next.get(c);",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "390",
+          "statement": "if (n == null) return List.of();",
+          "explanation": "Tests the displayed condition and takes this branch only when it is true. Compare the boundary operators carefully."
+        },
+        {
+          "lines": "392",
+          "statement": "List<String> out = new ArrayList<>();",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "393",
+          "statement": "collect(n, new StringBuilder(prefix), out);",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "394",
+          "statement": "return out;",
+          "explanation": "Returns the shown expression to the caller. This ends the current method invocation, so later statements in that invocation do not run."
+        },
+        {
+          "lines": "397",
+          "statement": "private void collect(TrieNode n, StringBuilder sb, List<String> out) {",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "398",
+          "statement": "if (n.word) out.add(sb.toString());",
+          "explanation": "Tests the displayed condition and takes this branch only when it is true. Compare the boundary operators carefully."
+        },
+        {
+          "lines": "399",
+          "statement": "for (var e : n.next.entrySet()) {",
+          "explanation": "Repeats the body for the elements or index range in this loop header. Track which variables change after each iteration."
+        },
+        {
+          "lines": "400",
+          "statement": "sb.append(e.getKey());",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "401",
+          "statement": "collect(e.getValue(), sb, out);",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        },
+        {
+          "lines": "402",
+          "statement": "sb.deleteCharAt(sb.length() - 1);",
+          "explanation": "Applies the displayed operation using the current local state. Follow its arguments and any helper definition in the surrounding source."
+        }
+      ]
+    },
+    {
+      "id": "section-15",
+      "title": "14. Merge K sorted lists",
+      "paragraphs": [
+        "Read the original example together with its author notes. The numbered reading aids explain line-level operations; the author notes and pattern explanation describe the algorithm. Shared imports, data types, and helpers remain in this codebook or in the complete source download."
+      ],
+      "notes": [
+        "Min-heap holds the current head of each list. O(N log k).",
+        "heap entry: {value, listIndex, indexInList}"
+      ],
+      "bullets": [
+        "A heap exposes only the next highest-priority item. Keeping K largest candidates uses a min-heap: the smallest retained candidate is the one to discard. Iterating a PriorityQueue does not produce globally sorted output."
+      ],
+      "code": {
+        "language": "java",
+        "filename": "Main.java",
+        "value": "    // ---------------------------------------------------------------- 14\n    /** Min-heap holds the current head of each list. O(N log k). */\n    public static List<Integer> mergeKSorted(List<List<Integer>> lists) {\n        // heap entry: {value, listIndex, indexInList}\n        PriorityQueue<int[]> heap = new PriorityQueue<>(Comparator.comparingInt(a -> a[0]));\n        for (int i = 0; i < lists.size(); i++) {\n            if (!lists.get(i).isEmpty()) heap.add(new int[]{lists.get(i).get(0), i, 0});\n        }\n        List<Integer> out = new ArrayList<>();\n        while (!heap.isEmpty()) {\n            int[] top = heap.poll();\n            out.add(top[0]);\n            int nextIdx = top[2] + 1;\n            if (nextIdx < lists.get(top[1]).size()) {\n                heap.add(new int[]{lists.get(top[1]).get(nextIdx), top[1], nextIdx});\n            }\n        }\n        return out;\n    }\n}",
+        "startLine": 407
+      },
+      "walkthrough": [
+        {
+          "lines": "409",
+          "statement": "public static List<Integer> mergeKSorted(List<List<Integer>> lists) {",
+          "explanation": "Starts this method. Read its parameters as the input contract and its return type as the result contract."
+        },
+        {
+          "lines": "411",
+          "statement": "PriorityQueue<int[]> heap = new PriorityQueue<>(Comparator.comparingInt(a -> a[0]));",
+          "explanation": "Creates a heap. The comparator determines which element is removed first; do not assume iteration over the heap is sorted."
+        },
+        {
+          "lines": "412",
+          "statement": "for (int i = 0; i < lists.size(); i++) {",
+          "explanation": "Repeats the body for the elements or index range in this loop header. Track which variables change after each iteration."
+        },
+        {
+          "lines": "413",
+          "statement": "if (!lists.get(i).isEmpty()) heap.add(new int[]{lists.get(i).get(0), i, 0});",
+          "explanation": "Tests the displayed condition and takes this branch only when it is true. Compare the boundary operators carefully."
+        },
+        {
+          "lines": "415",
+          "statement": "List<Integer> out = new ArrayList<>();",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "416",
+          "statement": "while (!heap.isEmpty()) {",
+          "explanation": "Repeats while this condition remains true. Check how the body changes the condition so the loop eventually ends."
+        },
+        {
+          "lines": "417",
+          "statement": "int[] top = heap.poll();",
+          "explanation": "Removes the next pending item. The chosen queue, stack, or heap determines the processing order."
+        },
+        {
+          "lines": "418",
+          "statement": "out.add(top[0]);",
+          "explanation": "Adds the shown value to the result or work collection. Check whether the collection preserves order or suppresses duplicates."
+        },
+        {
+          "lines": "419",
+          "statement": "int nextIdx = top[2] + 1;",
+          "explanation": "Stores the shown expression in the named variable or array cell. Carry this new value into the next statement when tracing by hand."
+        },
+        {
+          "lines": "420",
+          "statement": "if (nextIdx < lists.get(top[1]).size()) {",
+          "explanation": "Tests the displayed condition and takes this branch only when it is true. Compare the boundary operators carefully."
+        },
+        {
+          "lines": "421",
+          "statement": "heap.add(new int[]{lists.get(top[1]).get(nextIdx), top[1], nextIdx});",
+          "explanation": "Adds the shown value to the result or work collection. Check whether the collection preserves order or suppresses duplicates."
+        },
+        {
+          "lines": "424",
+          "statement": "return out;",
+          "explanation": "Returns the shown expression to the caller. This ends the current method invocation, so later statements in that invocation do not run."
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Java learning paths",
+      "href": "https://dev.java/learn/"
+    }
+  ]
+}

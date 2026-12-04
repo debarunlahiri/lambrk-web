@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, BookOpen } from "lucide-react";
-import { guides } from "../../../docs";
+import { codebooks, topicGuides } from "../../../docs";
 import "./docs.css";
 
 export const metadata: Metadata = {
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     template: "%s | Lambrk Docs",
   },
   description:
-    "Illustrated guides to Java, Spring Boot, React, and Angular, with practical examples and learning exercises.",
+    "Detailed Java, Spring Boot, React, and Angular guides, plus explained DSA programs, dry runs, complexity, and coding assessments.",
 };
 
 export default function DocsLayout({ children }: { children: React.ReactNode }) {
@@ -40,10 +40,19 @@ export default function DocsLayout({ children }: { children: React.ReactNode }) 
           </Link>
           <p className="docs-nav-label">Explore the stack</p>
           <nav aria-label="Documentation topics">
-            {guides.map((guide) => (
+            {topicGuides.map((guide) => (
               <Link key={guide.slug} href={`/docs/${guide.slug}`}>
                 <span>{guide.title}</span>
                 <small>{guide.category}</small>
+              </Link>
+            ))}
+          </nav>
+          <p className="docs-nav-label">Coding & DSA codebooks</p>
+          <nav aria-label="Coding and DSA codebooks">
+            {codebooks.map((guide) => (
+              <Link key={guide.slug} href={`/docs/${guide.slug}`}>
+                <span>{guide.title}</span>
+                <small>{guide.sections.length} explained sections</small>
               </Link>
             ))}
           </nav>

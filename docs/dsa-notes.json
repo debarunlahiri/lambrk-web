@@ -1,0 +1,238 @@
+[
+  [
+    "hash",
+    [
+      "hashmap",
+      "hashset",
+      "two sum",
+      "consecutive",
+      "anagram",
+      "frequency"
+    ],
+    "A hash table stores facts about values already processed. Define exactly what each key and value represent. For Two Sum, check for the complement before inserting the current element so the same index cannot be used twice."
+  ],
+  [
+    "pointers",
+    [
+      "two pointers",
+      "palindrome",
+      "3sum",
+      "rain water"
+    ],
+    "The pointer movement needs a reason. In a sorted pair search, a sum below the target cannot be fixed by moving the right pointer left; move the left pointer instead. Palindrome checks compare mirrored positions."
+  ],
+  [
+    "window",
+    [
+      "sliding window",
+      "substring without",
+      "unique request",
+      "unique substring"
+    ],
+    "Maintain a contiguous interval whose invariant is satisfied. Grow the right boundary; when a repeat appears, advance the left boundary enough to restore uniqueness. Each pointer moves only forward, so nested-looking loops can still take linear time."
+  ],
+  [
+    "prefix",
+    [
+      "prefix sum",
+      "subarray sum equals",
+      "array manipulation"
+    ],
+    "A range sum is the difference between two prefix sums. For target K, count earlier prefixes equal to currentPrefix - K before recording the current prefix. Seed the empty prefix with count one to include ranges starting at index zero."
+  ],
+  [
+    "binary",
+    [
+      "binary search",
+      "lowerbound",
+      "bad build"
+    ],
+    "Keep a precise boundary invariant. For a first-true search, save a true midpoint as a candidate and continue to its left. An empty input or all-false predicate must have a documented missing-result value."
+  ],
+  [
+    "linked",
+    [
+      "linked list",
+      "fast/slow",
+      "reverse a linked"
+    ],
+    "Save the next node before changing a link. Fast and slow pointers move at different rates; a collision detects a cycle but a separate phase is needed to find its entry. Count recursion or explicit pointer storage when discussing space."
+  ],
+  [
+    "stack",
+    [
+      "stack",
+      "brackets",
+      "parentheses",
+      "temperatures",
+      "histogram"
+    ],
+    "A stack remembers unresolved work in last-in, first-out order. With monotonic stacks, each stored index waits for a future value that resolves it. Each index is pushed and popped at most once in the usual linear-time implementations."
+  ],
+  [
+    "heap",
+    [
+      "heap",
+      "priority queue",
+      "top-k",
+      "top k",
+      "merge k",
+      "kth largest",
+      "meeting rooms"
+    ],
+    "A heap exposes only the next highest-priority item. Keeping K largest candidates uses a min-heap: the smallest retained candidate is the one to discard. Iterating a PriorityQueue does not produce globally sorted output."
+  ],
+  [
+    "interval",
+    [
+      "interval",
+      "calendar"
+    ],
+    "Sort by starting position, then compare the next start with the active end. Decide whether touching endpoints count as overlap: [1, 3] and [3, 5] merge for closed intervals but may be separate for half-open appointments."
+  ],
+  [
+    "backtrack",
+    [
+      "backtrack",
+      "subsets",
+      "permutation",
+      "combination",
+      "n-queen"
+    ],
+    "Choose one option, recurse on the remaining choices, then undo the mutation before trying a sibling. Copy a completed path before saving it; otherwise later mutations can change previously saved answers."
+  ],
+  [
+    "tree",
+    [
+      "trees",
+      "tree bfs",
+      "tree dfs",
+      "binary tree"
+    ],
+    "Decide what one recursive call returns for its subtree. The null-node case makes the recurrence stop. Depth-first recursion can use O(h) stack space, where h can reach n in a skewed tree; breadth-first traversal stores a frontier."
+  ],
+  [
+    "graph",
+    [
+      "graph bfs",
+      "graph dfs",
+      "grid bfs",
+      "islands"
+    ],
+    "Represent neighbors explicitly and mark nodes when they enter the worklist to avoid repeated expansion. Breadth-first search finds shortest paths measured in edges only when edges have equal cost."
+  ],
+  [
+    "union",
+    [
+      "union-find",
+      "union find",
+      "friend groups"
+    ],
+    "Every set has a representative root. Path compression shortens future searches, while rank or size prevents long chains during union. Decrease the component count only when two different roots are joined."
+  ],
+  [
+    "path",
+    [
+      "dijkstra",
+      "shortest path",
+      "a*",
+      "pathfinding"
+    ],
+    "Dijkstra settles the smallest tentative distance and requires nonnegative weights. A* adds a heuristic to the known cost; the Manhattan heuristic matches a four-direction unit-cost grid. Stale queue entries must not overwrite a better path."
+  ],
+  [
+    "topo",
+    [
+      "topological",
+      "build order"
+    ],
+    "Indegree counts unfinished prerequisites. Start with zero-indegree vertices, emit one, and reduce its dependents. If fewer vertices are emitted than exist, a cycle prevents a valid complete order."
+  ],
+  [
+    "dp",
+    [
+      "dynamic programming",
+      " dp",
+      "knapsack",
+      "climb",
+      "edit distance",
+      "longest common subsequence"
+    ],
+    "Define the state in words before the recurrence, initialize the base cases, and choose an evaluation order that makes dependencies available. A descending capacity loop in one-dimensional 0/1 knapsack prevents selecting the same item again."
+  ],
+  [
+    "greedy",
+    [
+      "greedy",
+      "jump game",
+      "maxprofit"
+    ],
+    "A local choice needs a correctness argument. Describe why replacing another solution\u2019s first choice with this one cannot make its result worse. If that exchange fails, a greedy rule may need dynamic programming instead."
+  ],
+  [
+    "bits",
+    [
+      "bit manipulation",
+      "single number",
+      "countbits",
+      "xor"
+    ],
+    "Bitwise operations work on the integer representation. XOR cancels equal values, so the single-number trick assumes every other value appears exactly twice. Negative values and shifts require attention to Java integer semantics."
+  ],
+  [
+    "trie",
+    [
+      "trie",
+      "autocomplete"
+    ],
+    "Each edge consumes one character. A terminal flag distinguishes a complete word from a prefix. Prefix search must first reach the prefix node, then enumerate descendants; copying output strings contributes to the cost."
+  ],
+  [
+    "math",
+    [
+      "math and number",
+      "prime",
+      "gcd",
+      "modulo",
+      "factorial"
+    ],
+    "State the numeric domain and overflow limit. Trial division needs factors only up to the square root. Modular inverse by exponent p-2 requires a prime modulus and a denominator not divisible by that modulus."
+  ],
+  [
+    "streams",
+    [
+      "stream",
+      "s1.",
+      "s2.",
+      "s3.",
+      "s4.",
+      "s5.",
+      "s6.",
+      "s7.",
+      "s8.",
+      "s9.",
+      "s10.",
+      "s11.",
+      "s12.",
+      "s13.",
+      "s14.",
+      "s15.",
+      "s16.",
+      "s17.",
+      "s18.",
+      "s19.",
+      "s20.",
+      "s21.",
+      "s22.",
+      "s23.",
+      "s24.",
+      "s25.",
+      "s26.",
+      "s27.",
+      "s28.",
+      "s29.",
+      "s30."
+    ],
+    "Read a stream pipeline from source through intermediate stages to its terminal operation. Filtering keeps items, mapping changes their shape, and collection produces a result. A shorter pipeline is not automatically faster: sorting, boxing, and allocation still cost time and memory."
+  ]
+]

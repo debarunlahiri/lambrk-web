@@ -1,0 +1,203 @@
+{
+  "slug": "roadmap-36-distributed-system-patterns",
+  "title": "Distributed System Patterns",
+  "category": "Microservices",
+  "description": "Model an idempotent saga participant and compare outbox, CQRS, event sourcing, and distributed coordination patterns.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Business consistency across services",
+      "paragraphs": [
+        "A saga coordinates local transactions with compensating actions. Choreography reacts to events; orchestration uses an explicit coordinator. Compensation is a new business action, not time travel or an automatic rollback of an already visible external effect. Two-phase commit coordinates compatible resources but introduces blocking/availability tradeoffs. Transactional outbox and CDC deliver committed changes without pretending broker and database commits are always atomic.",
+        "Event sourcing stores authoritative events and reconstructs state; CQRS separates command and query models and does not require event sourcing. API composition joins service responses at an application boundary. Idempotent consumers recognize an event identity within the same durable transaction as their state change. Eventual consistency requires an understandable intermediate state and a recovery path."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Migration and platform patterns",
+      "paragraphs": [
+        "Strangler Fig replaces capabilities gradually behind a routing boundary. A backend-for-frontend adapts APIs to one client’s needs. Sidecars and ambassadors move supporting behavior near a service; service meshes coordinate network policies and telemetry but do not solve domain transaction correctness. Distributed locking needs ownership, lease handling, and possibly fencing; consensus determines agreement under an explicit fault model.",
+        "The participant below simulates durable records with synchronized maps so the state transitions are visible. Production implementations need database transactions, unique event keys, and recovery workers. A central in-memory map cannot coordinate several service instances."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "SagaParticipantDemo",
+          "description": "Model an idempotent saga participant and compare outbox, CQRS, event sourcing, and distributed coordination patterns.",
+          "files": [
+            {
+              "filename": "SagaParticipantDemo.java",
+              "language": "java",
+              "value": "import java.util.HashMap;\nimport java.util.HashSet;\nimport java.util.Map;\nimport java.util.Set;\n\npublic class SagaParticipantDemo {\n    enum State { RESERVED, CANCELLED }\n    record Event(String id, String orderId, String kind) {}\n    static final class InventoryParticipant {\n        private final Set<String> consumed = new HashSet<>();\n        private final Map<String, State> orders = new HashMap<>();\n        private int available;\n        InventoryParticipant(int available) { this.available = available; }\n        synchronized void on(Event event) {\n            if (consumed.contains(event.id())) return;\n            State previous = orders.get(event.orderId());\n            switch (event.kind()) {\n                case \"Reserve\" -> {\n                    if (previous == null) {\n                        if (available < 1) throw new IllegalStateException(\"Sold out\");\n                        available--;\n                        orders.put(event.orderId(), State.RESERVED);\n                    }\n                }\n                case \"Cancel\" -> {\n                    if (previous == State.RESERVED) available++;\n                    orders.put(event.orderId(), State.CANCELLED);\n                }\n                default -> throw new IllegalArgumentException(\"Unknown event\");\n            }\n            consumed.add(event.id());\n        }\n        synchronized int available() { return available; }\n    }\n    public static void main(String[] args) {\n        InventoryParticipant inventory = new InventoryParticipant(2);\n        Event reserve = new Event(\"e1\", \"o1\", \"Reserve\");\n        inventory.on(reserve); inventory.on(reserve);\n        inventory.on(new Event(\"e2\", \"o1\", \"Cancel\"));\n        inventory.on(new Event(\"e3\", \"o1\", \"Cancel\"));\n        System.out.println(inventory.available());\n    }\n}\n"
+            }
+          ],
+          "result": "Repeated reserve and cancel events do not double-decrement or double-refund inventory; availability returns to two.",
+          "discussion": [
+            "The event ID prevents exact replay, and business state also prevents distinct duplicate compensation messages from returning inventory twice.",
+            "A cancellation received before a reservation leaves a cancelled tombstone, so a later reserve does not reopen the order. Real event contracts must define ordering, versioning, and legitimate state transitions explicitly."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not equate at-least-once delivery with exactly-once business effects.",
+        "A compensation may fail and needs its own retries, monitoring, and manual recovery path."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "A customer sees an order while payment is pending. Is eventual consistency a bug?",
+        "Not necessarily. Expose a truthful pending state, define transition deadlines, and recover failed sagas. It is a bug if the UI promises completion before the business invariant is satisfied."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Saga pattern",
+          "paragraphs": [
+            "A saga splits a business transaction into local transactions with follow-up actions on failure. It gives eventual consistency, so intermediate states must be acceptable and visible."
+          ]
+        },
+        {
+          "title": "Choreography-based Saga",
+          "paragraphs": [
+            "In a choreographed saga, services react to each other's events without a coordinator. It suits short flows but becomes hard to trace as steps grow."
+          ]
+        },
+        {
+          "title": "Orchestration-based Saga",
+          "paragraphs": [
+            "In an orchestrated saga, a coordinator sends commands and tracks state. The flow is explicit and recoverable, provided the coordinator persists progress."
+          ]
+        },
+        {
+          "title": "Two-Phase Commit",
+          "paragraphs": [
+            "Two-phase commit has participants prepare and then commit under a coordinator. It provides atomicity among supporting resources but can block while holding locks if the coordinator fails."
+          ]
+        },
+        {
+          "title": "Transactional Outbox",
+          "paragraphs": [
+            "A transactional outbox writes the message in the same database transaction as the business change. A relay publishes it later, possibly more than once."
+          ]
+        },
+        {
+          "title": "Change Data Capture",
+          "paragraphs": [
+            "Change Data Capture reads database changes, commonly from the transaction log, and streams them. Manage schema changes and avoid exposing internal tables as public contracts."
+          ]
+        },
+        {
+          "title": "Event sourcing",
+          "paragraphs": [
+            "Event sourcing stores state changes as an ordered series of events and rebuilds state from them. It gives history at the cost of event versioning, snapshots, and projections."
+          ]
+        },
+        {
+          "title": "CQRS",
+          "paragraphs": [
+            "CQRS separates the write model from one or more read models. It helps when their needs differ, with possible delay before reads reflect writes."
+          ]
+        },
+        {
+          "title": "API Composition",
+          "paragraphs": [
+            "API composition queries several services and combines their responses. Call in parallel with deadlines and decide how to present partial failure."
+          ]
+        },
+        {
+          "title": "Strangler Fig pattern",
+          "paragraphs": [
+            "The Strangler Fig pattern routes functionality gradually from a legacy system to new services. Move one capability and its data ownership at a time with a way back."
+          ]
+        },
+        {
+          "title": "Sidecar pattern",
+          "paragraphs": [
+            "A sidecar is a helper process deployed beside an application to provide logging, proxying, or security. It adds resource use and lifecycle coordination."
+          ]
+        },
+        {
+          "title": "Ambassador pattern",
+          "paragraphs": [
+            "An ambassador is a sidecar-style proxy for outbound calls that handles routing, TLS, or retries. Avoid duplicating retry policy in both proxy and application."
+          ]
+        },
+        {
+          "title": "Backend for Frontend",
+          "paragraphs": [
+            "A Backend for Frontend provides an API tailored to one client type. It reduces over-fetching but can duplicate rules, which belong in domain services."
+          ]
+        },
+        {
+          "title": "Service Mesh",
+          "paragraphs": [
+            "A service mesh manages service traffic through proxies or node components with a control plane, offering mutual TLS, routing, and telemetry. Adopt it when that benefit justifies the operational load."
+          ]
+        },
+        {
+          "title": "Distributed locking",
+          "paragraphs": [
+            "Distributed locks grant temporary exclusive ownership across processes. Use leases with fencing tokens, or prefer constraints and partitioned ownership that avoid the lock."
+          ]
+        },
+        {
+          "title": "Distributed consensus",
+          "paragraphs": [
+            "Consensus lets a group agree on values despite some failed members, as in Raft or Paxos. It needs a majority, so progress stops when a quorum is lost."
+          ]
+        },
+        {
+          "title": "Eventual consistency",
+          "paragraphs": [
+            "Eventual consistency means replicas or services converge if updates stop. Design for stale reads, show pending status, and reconcile differences."
+          ]
+        },
+        {
+          "title": "Idempotent consumers",
+          "paragraphs": [
+            "An idempotent consumer produces the same effect when a message is delivered again. Record processed identifiers in the same transaction as the effect."
+          ]
+        },
+        {
+          "title": "Compensating transactions",
+          "paragraphs": [
+            "A compensating transaction semantically undoes a completed step, such as refunding a payment. It is new business work that can fail and must itself be retryable."
+          ]
+        },
+        {
+          "title": "Distributed transaction management",
+          "paragraphs": [
+            "Distributed transaction management chooses between atomic protocols and workflows such as sagas. Start by keeping data that must change atomically within one service."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

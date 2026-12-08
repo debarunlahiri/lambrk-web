@@ -1,0 +1,202 @@
+{
+  "slug": "roadmap-33-spring-boot-monitoring-and-observability",
+  "title": "Spring Boot Monitoring and Observability",
+  "category": "Advanced Spring Boot",
+  "description": "Instrument a checkout with bounded-cardinality metrics and distinguish operational health, traces, and logs.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Signals and operational questions",
+      "paragraphs": [
+        "Actuator exposes health and operational endpoints; expose only the endpoints your deployment needs and protect sensitive ones. Micrometer provides dimensional metrics, Prometheus scrapes measurements, and Grafana visualizes them. OpenTelemetry standardizes telemetry APIs and export; traces represent causal work across spans, while logs record discrete events. A trace ID correlates a request tree and span IDs identify individual operations.",
+        "SLF4J is a logging API, Logback a common implementation, and ELK-style pipelines collect/index logs. Structured logs use stable fields instead of relying on prose parsing. Correlation IDs must be validated and propagated; never accept arbitrary unbounded strings as metric labels. APM tools combine these signals but cannot infer missing business definitions."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Health is not one boolean",
+      "paragraphs": [
+        "Liveness asks whether restarting the process is appropriate; readiness asks whether this instance should receive traffic. Making liveness fail for a shared database outage can restart every instance without fixing the dependency. Graceful shutdown stops accepting new work and allows bounded draining, while readiness should reflect planned withdrawal.",
+        "Add micrometer-registry-prometheus to the scaffold. The example times one operation with a bounded outcome tag and exposes aggregate counters. It does not attach order IDs, user IDs, or raw exception messages as labels."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "CheckoutMetrics",
+          "description": "Instrument a checkout with bounded-cardinality metrics and distinguish operational health, traces, and logs.",
+          "files": [
+            {
+              "filename": "CheckoutMetrics.java",
+              "language": "java",
+              "value": "package training;\nimport io.micrometer.core.instrument.MeterRegistry;\nimport io.micrometer.core.instrument.Timer;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class CheckoutMetrics {\n    private final MeterRegistry registry;\n    public CheckoutMetrics(MeterRegistry registry) { this.registry = registry; }\n    public long quote(int units, long unitCents) {\n        Timer.Sample sample = Timer.start(registry);\n        String outcome = \"success\";\n        try {\n            if (units < 1 || unitCents < 0) throw new IllegalArgumentException(\"Invalid quote\");\n            long total = Math.multiplyExact(units, unitCents);\n            registry.counter(\"checkout.quotes\", \"outcome\", \"success\").increment();\n            return total;\n        } catch (RuntimeException failure) {\n            outcome = \"failure\";\n            registry.counter(\"checkout.quotes\", \"outcome\", \"failure\").increment();\n            throw failure;\n        } finally {\n            sample.stop(Timer.builder(\"checkout.quote.duration\")\n                .tag(\"outcome\", outcome).register(registry));\n        }\n    }\n}\n"
+            },
+            {
+              "filename": "application.yml",
+              "language": "yaml",
+              "value": "server:\n  shutdown: graceful\nspring:\n  lifecycle:\n    timeout-per-shutdown-phase: 20s\nmanagement:\n  endpoint:\n    health:\n      probes:\n        enabled: true\n  endpoints:\n    web:\n      exposure:\n        include: health,info,prometheus\n"
+            }
+          ],
+          "result": "Each invocation increments a success/failure counter and records a duration. Prometheus exposure requires the registry dependency and deployment access controls.",
+          "discussion": [
+            "Timer.Sample uses the registry clock and records completion even when validation throws. Only two outcome values exist, keeping the time-series count bounded.",
+            "Define service-level objectives around user-visible success and latency, then correlate metric changes with traces and logs. An average duration alone can hide a severe tail-latency regression."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not expose environment/configuration endpoints publicly without review.",
+        "A distinct metric label for each order creates unbounded series growth."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Latency averages look normal but customers report timeouts. What do you inspect?",
+        "Check percentile/histogram distributions, request deadlines, queueing, dependency spans, and error counts. Segment by bounded dimensions such as route and outcome, not individual customer IDs."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Spring Boot Actuator",
+          "paragraphs": [
+            "Spring Boot Actuator adds operational endpoints and instrumentation to an application. Expose only what operators need and protect it, because several endpoints reveal sensitive detail."
+          ]
+        },
+        {
+          "title": "Health endpoints",
+          "paragraphs": [
+            "Health endpoints aggregate component indicators into a status. Restrict detail to authorized callers and group checks according to who consumes them."
+          ]
+        },
+        {
+          "title": "Metrics endpoints",
+          "paragraphs": [
+            "The metrics endpoint helps inspect individual meters, while monitoring systems normally scrape or receive exported data. Track traffic, errors, latency, and saturation."
+          ]
+        },
+        {
+          "title": "Custom health indicators",
+          "paragraphs": [
+            "A custom health indicator reports the state of a specific dependency or condition. Keep it fast with a timeout, and do not fail health for optional features."
+          ]
+        },
+        {
+          "title": "Custom actuator endpoints",
+          "paragraphs": [
+            "Custom actuator endpoints expose operations with @Endpoint, @ReadOperation, and related annotations. Treat write operations as administrative APIs with authorization and auditing."
+          ]
+        },
+        {
+          "title": "Micrometer",
+          "paragraphs": [
+            "Micrometer is a vendor-neutral metrics facade with counters, gauges, timers, and distribution summaries. Keep tag values bounded; user or request identifiers create excessive series."
+          ]
+        },
+        {
+          "title": "Prometheus",
+          "paragraphs": [
+            "Prometheus collects time series, usually by scraping an endpoint, and queries them with PromQL. Alert on symptoms users feel and use rate over counters."
+          ]
+        },
+        {
+          "title": "Grafana",
+          "paragraphs": [
+            "Grafana visualizes data from sources such as Prometheus and logs. Build dashboards around service objectives and keep them version controlled."
+          ]
+        },
+        {
+          "title": "OpenTelemetry",
+          "paragraphs": [
+            "OpenTelemetry defines APIs, SDKs, and the OTLP protocol for traces, metrics, and logs. It decouples instrumentation from the backend that stores the data."
+          ]
+        },
+        {
+          "title": "Distributed tracing",
+          "paragraphs": [
+            "Distributed tracing follows one request across services as related spans. Propagate context through HTTP and messaging, and choose a sampling policy that retains useful failures."
+          ]
+        },
+        {
+          "title": "Trace ID and Span ID",
+          "paragraphs": [
+            "A trace ID identifies the whole operation and a span ID identifies one step within it. Put both in logs to move between traces and log events."
+          ]
+        },
+        {
+          "title": "Structured logging",
+          "paragraphs": [
+            "Structured logging emits fields such as JSON instead of free text. Use consistent names and never record passwords, tokens, or unnecessary personal data."
+          ]
+        },
+        {
+          "title": "SLF4J",
+          "paragraphs": [
+            "SLF4J is a logging API separating code from the implementation. Use parameterized messages and pass the exception as the last argument to keep its stack trace."
+          ]
+        },
+        {
+          "title": "Logback",
+          "paragraphs": [
+            "Logback is Spring Boot's default logging backend. Configure levels, encoders, and rotation, and understand that asynchronous appenders can drop or block under load."
+          ]
+        },
+        {
+          "title": "ELK Stack",
+          "paragraphs": [
+            "The ELK stack combines Elasticsearch, Logstash, and Kibana for log ingestion, search, and visualization. Plan retention, index lifecycle, and access control."
+          ]
+        },
+        {
+          "title": "Correlation IDs",
+          "paragraphs": [
+            "A correlation ID ties together logs for one business request, including asynchronous steps. Accept or generate it at the edge, validate it, and clear MDC after use."
+          ]
+        },
+        {
+          "title": "Application Performance Monitoring",
+          "paragraphs": [
+            "Application performance monitoring combines traces, metrics, errors, and profiling to locate slow code and dependencies. Weigh agent overhead and data sensitivity."
+          ]
+        },
+        {
+          "title": "Liveness and readiness probes",
+          "paragraphs": [
+            "Liveness says whether a process should be restarted; readiness says whether it should receive traffic. Do not put shared external dependencies in liveness."
+          ]
+        },
+        {
+          "title": "Graceful shutdown",
+          "paragraphs": [
+            "Graceful shutdown stops accepting new work and lets in-flight requests finish within a time limit. Align it with the platform termination period and stop consumers and schedulers too."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

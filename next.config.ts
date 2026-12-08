@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  async redirects() {
+    return [
+      { source: "/docs/java-spring-roadmap", destination: "/docs/spring-boot", permanent: true },
+    ];
+  },
 };
 
 export default nextConfig;

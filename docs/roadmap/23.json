@@ -1,0 +1,317 @@
+{
+  "slug": "roadmap-23-spring-mvc-and-rest-apis",
+  "title": "Spring MVC and REST APIs",
+  "category": "Spring Boot",
+  "description": "Build a validated REST API with create/read/list endpoints, DTOs, HTTP status codes, and problem-detail errors.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "The HTTP request path",
+      "paragraphs": [
+        "DispatcherServlet is the front controller. HandlerMapping selects a handler, HandlerAdapter invokes it, argument resolvers bind inputs, and message converters negotiate and serialize response bodies. ViewResolver matters for rendered MVC views rather than ordinary JSON REST responses. Filters operate at the servlet boundary; interceptors wrap handler execution and serve different lifecycle needs.",
+        "HTTP methods express semantics: GET reads, POST commonly creates, PUT replaces an identified resource, PATCH applies partial change, and DELETE removes it. Status codes distinguish successful creation, missing resources, invalid representations, and conflicts. Headers carry location, content negotiation, caching, and request context. Do not return 200 for every failure."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "API contracts and validation",
+      "paragraphs": [
+        "@RequestBody binds a body, @PathVariable a route value, @RequestParam a query value, @RequestHeader a header, and @ModelAttribute combines form/query binding. Bean Validation checks DTO constraints; custom validators express domain-shaped input rules. @ControllerAdvice and @ExceptionHandler centralize error translation. Return DTOs to avoid leaking lazy persistence graphs or internal fields.",
+        "Bound page sizes, whitelist sorting fields, and define a stable ordering. File uploads need limits, content handling, and safe storage names. Downloads need correct headers and authorization. CORS is a browser cross-origin policy, not authentication. API versioning and OpenAPI describe contracts; idempotency requires durable request identity and conflict rules, not just an HTTP header."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "OrderApiApplication",
+          "description": "Build a validated REST API with create/read/list endpoints, DTOs, HTTP status codes, and problem-detail errors.",
+          "files": [
+            {
+              "filename": "OrderApiApplication.java",
+              "language": "java",
+              "value": "package training;\n\nimport jakarta.validation.Valid;\nimport jakarta.validation.constraints.Min;\nimport jakarta.validation.constraints.NotBlank;\nimport java.net.URI;\nimport java.util.Comparator;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.concurrent.ConcurrentHashMap;\nimport java.util.concurrent.atomic.AtomicLong;\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.http.ProblemDetail;\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.web.bind.annotation.*;\n\n@SpringBootApplication\npublic class OrderApiApplication {\n    public static void main(String[] args) { SpringApplication.run(OrderApiApplication.class, args); }\n    public record CreateOrder(@NotBlank String sku, @Min(1) int quantity) {}\n    public record Order(long id, String sku, int quantity) {}\n    static class MissingOrder extends RuntimeException {}\n    @RestController @RequestMapping(\"/api/orders\")\n    public static class Orders {\n        private final Map<Long, Order> values = new ConcurrentHashMap<>();\n        private final AtomicLong ids = new AtomicLong();\n        @PostMapping public ResponseEntity<Order> create(@Valid @RequestBody CreateOrder input) {\n            long id = ids.incrementAndGet();\n            Order order = new Order(id, input.sku(), input.quantity());\n            values.put(id, order);\n            return ResponseEntity.created(URI.create(\"/api/orders/\" + id)).body(order);\n        }\n        @GetMapping(\"/{id}\") public Order find(@PathVariable long id) {\n            Order order = values.get(id);\n            if (order == null) throw new MissingOrder();\n            return order;\n        }\n        @GetMapping public List<Order> list(@RequestParam(defaultValue = \"20\") int size) {\n            if (size < 1 || size > 100) throw new IllegalArgumentException(\"Size must be 1–100\");\n            return values.values().stream().sorted(Comparator.comparingLong(Order::id))\n                .limit(size).toList();\n        }\n    }\n    @RestControllerAdvice public static class Errors {\n        @ExceptionHandler(MissingOrder.class)\n        ProblemDetail missing() { return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, \"Order not found\"); }\n        @ExceptionHandler(IllegalArgumentException.class)\n        ProblemDetail invalid(IllegalArgumentException failure) {\n            return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, failure.getMessage());\n        }\n    }\n}\n"
+            }
+          ],
+          "result": "POST with a valid SKU and positive quantity returns 201 and a Location header. Unknown IDs return 404. Invalid input is rejected; list size is bounded.",
+          "discussion": [
+            "The example uses the web and validation dependencies from the Boot scaffold. Its in-memory repository loses all data on restart and is not a replacement for the persistence chapters.",
+            "The response DTOs separate representation from storage. Listing is stable for a snapshot of observed entries, but concurrent writes mean this is not a transactional paginated database query."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not expose exception stack traces or arbitrary internal error messages.",
+        "POST is not automatically safe to retry after a lost response."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "The client timed out after creating an order. How do you prevent a retry from creating another one?",
+        "Store an idempotency key, request fingerprint, and result atomically with creation. Replays with the same payload return the recorded result; conflicting payloads must be rejected."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "MVC architecture",
+          "paragraphs": [
+            "MVC separates request handling, model work, and view rendering. JSON REST uses many MVC dispatch facilities but generally serializes a representation rather than resolving a server-rendered view."
+          ]
+        },
+        {
+          "title": "DispatcherServlet",
+          "paragraphs": [
+            "DispatcherServlet centralizes servlet MVC request dispatch and delegates mapping, invocation, conversion, and exception resolution. It is not itself the business service or every filter's execution point."
+          ]
+        },
+        {
+          "title": "Front Controller pattern",
+          "paragraphs": [
+            "Front Controller routes many requests through one coordinated entry point. Cross-cutting request policy can be centralized without placing all business logic in that controller."
+          ]
+        },
+        {
+          "title": "HandlerMapping",
+          "paragraphs": [
+            "HandlerMapping identifies the matching handler and associated interceptors. Ambiguous routes or mismatched HTTP methods can prevent invocation before controller code runs."
+          ]
+        },
+        {
+          "title": "HandlerAdapter",
+          "paragraphs": [
+            "HandlerAdapter invokes a selected handler through supported argument/return conventions. It separates handler shape from the servlet's generic dispatch logic."
+          ]
+        },
+        {
+          "title": "ViewResolver",
+          "paragraphs": [
+            "ViewResolver maps a logical view name to a rendering view. Ordinary @RestController JSON results use message conversion, so a missing template is a different problem from JSON serialization."
+          ]
+        },
+        {
+          "title": "HTTP request lifecycle",
+          "paragraphs": [
+            "A request crosses filters, dispatch mapping, argument binding/validation, handler execution, return conversion, and exception handling. Place tracing and failure diagnosis at the stage that actually owns the behavior."
+          ]
+        },
+        {
+          "title": "REST architecture",
+          "paragraphs": [
+            "REST models resources and representations using uniform HTTP semantics. It is not simply returning JSON from action-named endpoints while ignoring status, caching, and method behavior."
+          ]
+        },
+        {
+          "title": "HTTP methods",
+          "paragraphs": [
+            "GET/HEAD read, POST commonly creates/processes, PUT replaces, PATCH modifies partially, and DELETE removes under the API contract. Idempotent method semantics do not mean every implementation is correctly idempotent."
+          ]
+        },
+        {
+          "title": "HTTP status codes",
+          "paragraphs": [
+            "Use codes to distinguish creation, accepted background work, invalid input, unauthenticated/forbidden access, missing resources, conflicts, and server failures. Clients need stable error contracts, not 200 with hidden failure text."
+          ]
+        },
+        {
+          "title": "HTTP headers",
+          "paragraphs": [
+            "Headers express representation, caching, location, authentication, and request metadata. Validate untrusted values and configure proxy-forwarded headers only for trusted forwarding infrastructure."
+          ]
+        },
+        {
+          "title": "Request and response handling",
+          "paragraphs": [
+            "Bind request input into explicit DTOs and return a stable response model. Avoid exposing persistence internals, unbounded payloads, or secrets through automatic serialization."
+          ]
+        },
+        {
+          "title": "@RequestMapping",
+          "paragraphs": [
+            "@RequestMapping defines shared or specific paths, methods, and representation conditions. Narrow mappings so a handler does not accidentally accept unsafe methods or incompatible content types."
+          ]
+        },
+        {
+          "title": "@GetMapping",
+          "paragraphs": [
+            "@GetMapping selects GET handlers. Keep reads free of required state-changing effects so retries, caching, and prefetching do not unexpectedly mutate business state."
+          ]
+        },
+        {
+          "title": "@PostMapping",
+          "paragraphs": [
+            "@PostMapping handles POST contracts such as creation or commands. Return meaningful status/location and define idempotency when clients may safely replay an ambiguous result."
+          ]
+        },
+        {
+          "title": "@PutMapping",
+          "paragraphs": [
+            "@PutMapping commonly implements full replacement at an identified resource. Define omitted-field behavior and preconditions rather than treating PUT and PATCH as interchangeable updates."
+          ]
+        },
+        {
+          "title": "@PatchMapping",
+          "paragraphs": [
+            "@PatchMapping applies partial changes under an explicit patch representation. Distinguish absent fields from explicit nulls and authorize sensitive field changes individually."
+          ]
+        },
+        {
+          "title": "@DeleteMapping",
+          "paragraphs": [
+            "@DeleteMapping removes or retires a resource under documented semantics. Repeated requests should have a coherent outcome, and related cleanup may be asynchronous or constrained."
+          ]
+        },
+        {
+          "title": "@RequestBody",
+          "paragraphs": [
+            "@RequestBody uses message converters to deserialize a body. Pair it with validation and request-size/content-type limits; successful JSON parsing alone does not establish domain validity."
+          ]
+        },
+        {
+          "title": "@PathVariable",
+          "paragraphs": [
+            "@PathVariable binds route segments to typed arguments. Conversion failures happen before business invocation, and an ID in a route does not prove caller ownership."
+          ]
+        },
+        {
+          "title": "@RequestParam",
+          "paragraphs": [
+            "@RequestParam binds query/form values with conversion and defaults. Bound collection sizes, page sizes, and accepted enum/sort values to prevent accidental expensive queries."
+          ]
+        },
+        {
+          "title": "@RequestHeader",
+          "paragraphs": [
+            "@RequestHeader binds a header value. Treat client correlation IDs and forwarding identity as untrusted until validated through the deployment's trust boundary."
+          ]
+        },
+        {
+          "title": "@ModelAttribute",
+          "paragraphs": [
+            "@ModelAttribute binds model/form-style data. Use a dedicated allowed-fields DTO to avoid mass assignment into a domain entity with privileged writable properties."
+          ]
+        },
+        {
+          "title": "ResponseEntity",
+          "paragraphs": [
+            "ResponseEntity controls response status, headers, and body. It is useful for creation locations, conditional responses, and explicit representation choices without hard-coding raw servlet writes."
+          ]
+        },
+        {
+          "title": "Jackson serialization",
+          "paragraphs": [
+            "Jackson maps Java values to/from JSON through configured modules and visibility rules. Cycles, lazy proxies, unknown fields, and date/time formatting need an intentional public contract."
+          ]
+        },
+        {
+          "title": "Content negotiation",
+          "paragraphs": [
+            "Content negotiation selects a supported representation using request headers and mapping/converter capabilities. Unsupported media types and unacceptable response types should fail clearly."
+          ]
+        },
+        {
+          "title": "Request validation",
+          "paragraphs": [
+            "Validate structural DTO constraints at the transport boundary and business invariants at the use case/domain boundary. One does not replace the other under races or alternate entry points."
+          ]
+        },
+        {
+          "title": "Custom validators",
+          "paragraphs": [
+            "A custom validator handles a reusable constraint not expressed by built-in annotations. Keep it deterministic where possible and avoid hiding costly database/network calls in basic field validation."
+          ]
+        },
+        {
+          "title": "Global exception handling",
+          "paragraphs": [
+            "Central error translation provides consistent safe problem responses. Preserve diagnostic causes internally and do not expose raw database errors, stack traces, or credentials."
+          ]
+        },
+        {
+          "title": "@ControllerAdvice",
+          "paragraphs": [
+            "@ControllerAdvice applies shared controller behavior such as exception handling. @RestControllerAdvice adds response-body semantics for common JSON error contracts."
+          ]
+        },
+        {
+          "title": "@ExceptionHandler",
+          "paragraphs": [
+            "@ExceptionHandler maps compatible failures to handler responses. Catch the intended category; a broad Exception handler must not accidentally turn authorization or validation failures into misleading statuses."
+          ]
+        },
+        {
+          "title": "Filters",
+          "paragraphs": [
+            "Servlet filters surround dispatch and can see requests before handler selection. They suit protocol/security infrastructure but must handle async/error dispatch and response ownership correctly."
+          ]
+        },
+        {
+          "title": "Interceptors",
+          "paragraphs": [
+            "MVC interceptors run around mapped handlers and can inspect handler metadata. They are not a replacement for a robust security filter chain."
+          ]
+        },
+        {
+          "title": "CORS",
+          "paragraphs": [
+            "CORS controls which browser origins may read cross-origin responses and send certain requests. It is neither authentication nor a defense against arbitrary server-to-server clients."
+          ]
+        },
+        {
+          "title": "File upload and download",
+          "paragraphs": [
+            "Uploads need size/type validation, safe object naming, authorization, and bounded storage. Downloads need content headers and ownership checks; never resolve arbitrary user paths into local files."
+          ]
+        },
+        {
+          "title": "API pagination and sorting",
+          "paragraphs": [
+            "Paginate with bounded limits and stable ordering, and whitelist sort fields. Offset pagination can drift under writes; cursor pagination needs a stable indexed continuation key."
+          ]
+        },
+        {
+          "title": "API versioning",
+          "paragraphs": [
+            "Version public contracts when compatibility requires it, using a documented path/header/media strategy. Prefer additive evolution where possible and define deprecation/support windows."
+          ]
+        },
+        {
+          "title": "Idempotency",
+          "paragraphs": [
+            "Idempotency means replay has the intended single logical effect. Persist request identity, fingerprint, and outcome atomically; a header without durable coordination cannot prevent duplicate charges."
+          ]
+        },
+        {
+          "title": "OpenAPI and Swagger",
+          "paragraphs": [
+            "OpenAPI describes request/response contracts and Swagger tools render or generate from them. Documentation must match actual validation, authorization, error, and pagination behavior."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

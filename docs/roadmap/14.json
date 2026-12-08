@@ -1,0 +1,191 @@
+{
+  "slug": "roadmap-14-advanced-java-apis",
+  "title": "Advanced Java APIs",
+  "category": "Core Java",
+  "description": "Combine reflection, annotations, proxies, file APIs, JDBC, and time handling through explicit boundaries.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/java.svg",
+  "imageAlt": "Java compilation and execution diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Runtime metadata and dynamic behavior",
+      "paragraphs": [
+        "Reflection inspects classes, methods, fields, and annotations at runtime; module boundaries and access checks still apply. Runtime-retained annotations support reflective frameworks, while annotation processors run during compilation to generate or validate source artifacts. A dynamic proxy implements interfaces and routes calls to an InvocationHandler. Proxy handling must account for Object methods, exceptions, and invocation semantics.",
+        "Java serialization stores an object graph in a Java-specific format. Deserializing untrusted data is dangerous; prefer explicit formats and schema validation. Externalizable gives control over the wire representation but also transfers responsibility for versioning and validation. Neither mechanism makes an object graph a portable public API."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "I/O, databases, and time",
+      "paragraphs": [
+        "I/O streams handle bytes or characters; NIO provides Path, buffers, channels, and selectors. A buffer tracks position, limit, and capacity; flip prepares written bytes for reading. Socket protocols require framing, deadlines, and bounded message sizes. JDBC uses Connection, PreparedStatement, and ResultSet with explicit resource ownership. Bind parameters for values rather than concatenating them into SQL; CallableStatement invokes database procedures and batches reduce round trips.",
+        "A connection pool reuses expensive physical connections but cannot increase database capacity. Date/time types distinguish Instant, LocalDate, LocalDateTime, ZoneId, and ZonedDateTime; store the kind of time the domain actually needs. Classpath lookup and module-path readability/export rules differ. The example shows a file-backed audit and a JDBC transaction boundary; a driver and schema are external prerequisites."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "JdbcAuditExample",
+          "description": "Combine reflection, annotations, proxies, file APIs, JDBC, and time handling through explicit boundaries.",
+          "files": [
+            {
+              "filename": "JdbcAuditExample.java",
+              "language": "java",
+              "value": "import java.nio.charset.StandardCharsets;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.nio.file.StandardOpenOption;\nimport java.sql.Connection;\nimport java.sql.PreparedStatement;\nimport java.sql.SQLException;\nimport java.time.Clock;\nimport java.time.Instant;\nimport javax.sql.DataSource;\n\npublic final class JdbcAuditExample {\n    private final DataSource dataSource;\n    private final Clock clock;\n    public JdbcAuditExample(DataSource dataSource, Clock clock) {\n        this.dataSource = dataSource;\n        this.clock = clock;\n    }\n    public void rename(long id, String name) throws SQLException {\n        try (Connection connection = dataSource.getConnection()) {\n            connection.setAutoCommit(false);\n            try (PreparedStatement statement = connection.prepareStatement(\n                    \"update customer set name = ? where id = ?\")) {\n                statement.setString(1, name);\n                statement.setLong(2, id);\n                if (statement.executeUpdate() != 1) {\n                    throw new SQLException(\"Customer not found\");\n                }\n                connection.commit();\n            } catch (SQLException failure) {\n                try { connection.rollback(); }\n                catch (SQLException rollback) { failure.addSuppressed(rollback); }\n                throw failure;\n            }\n        }\n    }\n    public void appendAudit(Path file, String message) throws java.io.IOException {\n        Instant occurredAt = clock.instant();\n        String safe = message.replace('\\n', ' ').replace('\\r', ' ');\n        Files.writeString(file, occurredAt + \" \" + safe + System.lineSeparator(),\n            StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);\n    }\n}\n"
+            }
+          ],
+          "result": "With a configured DataSource and customer table, one customer is updated transactionally. appendAudit writes a UTF-8 timestamped record to a caller-supplied file.",
+          "discussion": [
+            "The example declares its DataSource and Clock dependencies rather than hiding a connection URL or reading the wall clock in domain logic. This makes transaction ownership and time semantics visible.",
+            "The audit file write is separate from the database transaction and is not atomic with it. Use a transactional outbox or database audit table when durable coordination matters."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not deserialize arbitrary Java object streams from external clients.",
+        "Do not build SQL identifiers or ordering expressions directly from untrusted request strings."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Why can a committed database update still have no corresponding file audit entry?",
+        "A database transaction cannot roll back an unrelated filesystem write or guarantee it happens afterward. Put the audit intent in the same durable transaction and deliver it asynchronously."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Java Reflection API",
+          "paragraphs": [
+            "Reflection inspects runtime types and invokes members under access/module rules. It supports frameworks but adds failure paths and can obscure contracts that ordinary interfaces express more safely."
+          ]
+        },
+        {
+          "title": "Custom annotations",
+          "paragraphs": [
+            "Custom annotations attach typed metadata with chosen targets and retention. Runtime consumers see only runtime-retained metadata; an annotation alone does not execute behavior."
+          ]
+        },
+        {
+          "title": "Annotation processing",
+          "paragraphs": [
+            "Annotation processors execute during compilation to inspect models and generate or validate artifacts. They differ from runtime reflection and need build-tool configuration and compatible generated sources."
+          ]
+        },
+        {
+          "title": "Dynamic proxies",
+          "paragraphs": [
+            "JDK dynamic proxies implement selected interfaces through an InvocationHandler. Handle Object methods, wrapped exceptions, and delegate invocation deliberately rather than treating every call as a simple RPC."
+          ]
+        },
+        {
+          "title": "Serialization and deserialization",
+          "paragraphs": [
+            "Java serialization encodes object graphs and reconstruction metadata. Deserializing untrusted streams is unsafe; explicit interoperable formats with validation are usually a better external contract."
+          ]
+        },
+        {
+          "title": "Externalizable",
+          "paragraphs": [
+            "Externalizable delegates serialization content to application methods. It increases control but also assigns versioning, validation, construction, and compatibility responsibility to the implementation."
+          ]
+        },
+        {
+          "title": "Java I/O",
+          "paragraphs": [
+            "Byte streams handle binary data; readers/writers handle characters through an encoding. Resource ownership, buffering, error propagation, and input-size limits matter more than API brevity."
+          ]
+        },
+        {
+          "title": "Java NIO",
+          "paragraphs": [
+            "NIO provides paths, channels, buffers, selectors, and related filesystem facilities. Non-blocking channel support does not mean every Files operation is asynchronous or cheap."
+          ]
+        },
+        {
+          "title": "Buffers and channels",
+          "paragraphs": [
+            "A buffer tracks capacity, position, and limit; a channel transfers data. flip prepares written content for reading, while clear resets bookkeeping without necessarily erasing underlying bytes."
+          ]
+        },
+        {
+          "title": "File handling",
+          "paragraphs": [
+            "Use Path and Files with explicit encodings and safe ownership. Validate user-supplied names, consider symlinks and permissions, and do not assume atomic moves work across filesystems."
+          ]
+        },
+        {
+          "title": "Socket programming",
+          "paragraphs": [
+            "Sockets require protocol framing, deadlines, connection lifecycle, and bounded payloads. One read need not equal one application message, and a successful write is not proof of remote business completion."
+          ]
+        },
+        {
+          "title": "JDBC",
+          "paragraphs": [
+            "JDBC exposes connection, statement, result, and transaction contracts over a driver. Use try-with-resources and distinguish executing SQL, flushing changes, and committing durable work."
+          ]
+        },
+        {
+          "title": "PreparedStatement",
+          "paragraphs": [
+            "PreparedStatement binds values separately from SQL syntax and can support repeated execution. It does not safely substitute arbitrary table names or user-controlled ORDER BY expressions."
+          ]
+        },
+        {
+          "title": "CallableStatement",
+          "paragraphs": [
+            "CallableStatement invokes database stored procedures/functions through driver support. Parameter modes, result handling, and transaction behavior remain engine-specific integration concerns."
+          ]
+        },
+        {
+          "title": "JDBC batch processing",
+          "paragraphs": [
+            "Batching submits repeated statement work with fewer round trips. Handle partial failure, driver result semantics, transaction boundaries, and bounded batch sizes instead of accumulating unbounded input."
+          ]
+        },
+        {
+          "title": "Connection pooling",
+          "paragraphs": [
+            "A pool reuses physical connections and bounds concurrent borrowing. Pool size must fit database capacity; a larger pool can increase contention and worsen tail latency."
+          ]
+        },
+        {
+          "title": "Java Date and Time API",
+          "paragraphs": [
+            "Instant represents a timeline point; LocalDate a date; ZonedDateTime combines local time and zone rules. Choose explicitly for scheduling, persistence, and daylight-saving behavior."
+          ]
+        },
+        {
+          "title": "Classpath and module path",
+          "paragraphs": [
+            "Classpath lookup and module-path readability/export rules govern different visibility models. Migration can reveal split packages and reflection access that previously worked accidentally."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Java 21 API reference",
+      "href": "https://docs.oracle.com/en/java/javase/21/docs/api/index.html"
+    }
+  ]
+}

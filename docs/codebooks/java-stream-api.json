@@ -1,0 +1,1873 @@
+{
+  "slug": "java-stream-api",
+  "title": "Java Stream API",
+  "category": "200 coding questions",
+  "description": "200 Stream API coding questions with solutions, from basic filtering to custom collectors and sales analytics.",
+  "prerequisites": "Java 21 and familiarity with lambdas and collections.",
+  "image": "/docs/java.svg",
+  "imageAlt": "Java compilation and execution diagram",
+  "caption": "Work through the levels in order, and try each question before reading the solution.",
+  "sections": [
+    {
+      "id": "setup",
+      "title": "Imports and sample models",
+      "paragraphs": [
+        "Every solution is a static method inside StreamApiQuestions and uses these imports and records. Java 21 is assumed.",
+        "Except where a question is about nulls, collections and fields are expected to be non-null. Money uses double to keep the examples short; use BigDecimal in production."
+      ],
+      "code": {
+        "language": "java",
+        "filename": "StreamApiQuestions.java",
+        "value": "import java.io.IOException;\nimport java.nio.charset.StandardCharsets;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.time.LocalDate;\nimport java.time.YearMonth;\nimport java.time.temporal.ChronoUnit;\nimport java.util.*;\nimport java.util.concurrent.ConcurrentHashMap;\nimport java.util.concurrent.ForkJoinPool;\nimport java.util.concurrent.atomic.DoubleAdder;\nimport java.util.function.*;\nimport java.util.stream.*;\n\npublic class StreamApiQuestions {\n\npublic record Employee(long id, String name, int age, String gender, String department,\n                       String city, Double salary, LocalDate joiningDate, boolean active) {}\npublic record User(long id, String name, String email, boolean active) {}\npublic record UserDto(long id, String name, String email) {}\npublic record Customer(long id, String name) {}\npublic record Product(long id, String name, String category, double price, int stock, int minStock) {}\npublic record OrderItem(Product product, int quantity) {\n    double amount() { return product.price() * quantity; }\n}\npublic enum Status { PENDING, SHIPPED, DELIVERED, CANCELLED }\npublic enum Payment { CARD, UPI, CASH }\npublic record Order(long id, long customerId, LocalDate date, Status status,\n                    Payment payment, List<OrderItem> items) {\n    double amount() { return items.stream().mapToDouble(OrderItem::amount).sum(); }\n}"
+      }
+    },
+    {
+      "id": "level-1",
+      "title": "Level 1: Beginner (1-40)",
+      "paragraphs": [],
+      "concepts": [
+        {
+          "title": "1. Find all even numbers from a list of integers.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question1.java",
+            "value": "static List<Integer> q1(List<Integer> nums) {\n    return nums.stream().filter(n -> n % 2 == 0).toList();\n}"
+          }
+        },
+        {
+          "title": "2. Find all odd numbers from a list of integers.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question2.java",
+            "value": "static List<Integer> q2(List<Integer> nums) {\n    return nums.stream().filter(n -> n % 2 != 0).toList();\n}"
+          }
+        },
+        {
+          "title": "3. Find all positive numbers in a list.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question3.java",
+            "value": "static List<Integer> q3(List<Integer> nums) {\n    return nums.stream().filter(n -> n > 0).toList();\n}"
+          }
+        },
+        {
+          "title": "4. Find all negative numbers in a list.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question4.java",
+            "value": "static List<Integer> q4(List<Integer> nums) {\n    return nums.stream().filter(n -> n < 0).toList();\n}"
+          }
+        },
+        {
+          "title": "5. Find numbers greater than 50.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question5.java",
+            "value": "static List<Integer> q5(List<Integer> nums) {\n    return nums.stream().filter(n -> n > 50).toList();\n}"
+          }
+        },
+        {
+          "title": "6. Find numbers between 10 and 100.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question6.java",
+            "value": "static List<Integer> q6(List<Integer> nums) {\n    return nums.stream().filter(n -> n >= 10 && n <= 100).toList();\n}"
+          }
+        },
+        {
+          "title": "7. Convert a list of strings to uppercase.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question7.java",
+            "value": "static List<String> q7(List<String> words) {\n    return words.stream().map(s -> s.toUpperCase(Locale.ROOT)).toList();\n}"
+          }
+        },
+        {
+          "title": "8. Convert a list of strings to lowercase.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question8.java",
+            "value": "static List<String> q8(List<String> words) {\n    return words.stream().map(s -> s.toLowerCase(Locale.ROOT)).toList();\n}"
+          }
+        },
+        {
+          "title": "9. Find strings starting with the letter A.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question9.java",
+            "value": "static List<String> q9(List<String> words) {\n    return words.stream().filter(s -> s.startsWith(\"A\")).toList();\n}"
+          }
+        },
+        {
+          "title": "10. Find strings ending with the letter S.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question10.java",
+            "value": "static List<String> q10(List<String> words) {\n    return words.stream().filter(s -> s.endsWith(\"S\") || s.endsWith(\"s\")).toList();\n}"
+          }
+        },
+        {
+          "title": "11. Find strings containing a specific character.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question11.java",
+            "value": "static List<String> q11(List<String> words, char target) {\n    return words.stream().filter(s -> s.indexOf(target) >= 0).toList();\n}"
+          }
+        },
+        {
+          "title": "12. Find strings containing more than five characters.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question12.java",
+            "value": "static List<String> q12(List<String> words) {\n    return words.stream().filter(s -> s.length() > 5).toList();\n}"
+          }
+        },
+        {
+          "title": "13. Remove empty strings from a list.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question13.java",
+            "value": "static List<String> q13(List<String> words) {\n    return words.stream().filter(s -> !s.isEmpty()).toList();\n}"
+          }
+        },
+        {
+          "title": "14. Remove null values from a list.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question14.java",
+            "value": "static List<String> q14(List<String> words) {\n    return words.stream().filter(Objects::nonNull).toList();\n}"
+          }
+        },
+        {
+          "title": "15. Remove duplicate elements from a list.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question15.java",
+            "value": "static List<Integer> q15(List<Integer> nums) {\n    return nums.stream().distinct().toList();\n}"
+          }
+        },
+        {
+          "title": "16. Count the total elements in a list.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question16.java",
+            "value": "static long q16(List<Integer> nums) {\n    return nums.stream().count();\n}"
+          }
+        },
+        {
+          "title": "17. Count even numbers in a list.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question17.java",
+            "value": "static long q17(List<Integer> nums) {\n    return nums.stream().filter(n -> n % 2 == 0).count();\n}"
+          }
+        },
+        {
+          "title": "18. Count odd numbers in a list.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question18.java",
+            "value": "static long q18(List<Integer> nums) {\n    return nums.stream().filter(n -> n % 2 != 0).count();\n}"
+          }
+        },
+        {
+          "title": "19. Find the maximum number in a list.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question19.java",
+            "value": "static Optional<Integer> q19(List<Integer> nums) {\n    return nums.stream().max(Integer::compare);\n}"
+          }
+        },
+        {
+          "title": "20. Find the minimum number in a list.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question20.java",
+            "value": "static Optional<Integer> q20(List<Integer> nums) {\n    return nums.stream().min(Integer::compare);\n}"
+          }
+        },
+        {
+          "title": "21. Find the sum of all numbers.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question21.java",
+            "value": "static long q21(List<Integer> nums) {\n    return nums.stream().mapToLong(Integer::longValue).sum();\n}"
+          }
+        },
+        {
+          "title": "22. Find the average of all numbers.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question22.java",
+            "value": "static OptionalDouble q22(List<Integer> nums) {\n    return nums.stream().mapToInt(Integer::intValue).average();\n}"
+          }
+        },
+        {
+          "title": "23. Find the square of each number.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question23.java",
+            "value": "static List<Long> q23(List<Integer> nums) {\n    return nums.stream().map(n -> (long) n * n).toList();\n}"
+          }
+        },
+        {
+          "title": "24. Find the cube of each number.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question24.java",
+            "value": "static List<Long> q24(List<Integer> nums) {\n    return nums.stream().map(n -> (long) n * n * n).toList();\n}"
+          }
+        },
+        {
+          "title": "25. Sort numbers in ascending order.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question25.java",
+            "value": "static List<Integer> q25(List<Integer> nums) {\n    return nums.stream().sorted().toList();\n}"
+          }
+        },
+        {
+          "title": "26. Sort numbers in descending order.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question26.java",
+            "value": "static List<Integer> q26(List<Integer> nums) {\n    return nums.stream().sorted(Comparator.reverseOrder()).toList();\n}"
+          }
+        },
+        {
+          "title": "27. Sort strings alphabetically.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question27.java",
+            "value": "static List<String> q27(List<String> words) {\n    return words.stream().sorted(String.CASE_INSENSITIVE_ORDER).toList();\n}"
+          }
+        },
+        {
+          "title": "28. Sort strings in reverse alphabetical order.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question28.java",
+            "value": "static List<String> q28(List<String> words) {\n    return words.stream().sorted(String.CASE_INSENSITIVE_ORDER.reversed()).toList();\n}"
+          }
+        },
+        {
+          "title": "29. Find the first element of a list.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question29.java",
+            "value": "static Optional<Integer> q29(List<Integer> nums) {\n    return nums.stream().findFirst();\n}"
+          }
+        },
+        {
+          "title": "30. Find the last element of a list.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question30.java",
+            "value": "static Optional<Integer> q30(List<Integer> nums) {\n    return nums.stream().reduce((first, second) -> second);\n}"
+          }
+        },
+        {
+          "title": "31. Retrieve the first five elements.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question31.java",
+            "value": "static List<Integer> q31(List<Integer> nums) {\n    return nums.stream().limit(5).toList();\n}"
+          }
+        },
+        {
+          "title": "32. Skip the first five elements.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question32.java",
+            "value": "static List<Integer> q32(List<Integer> nums) {\n    return nums.stream().skip(5).toList();\n}"
+          }
+        },
+        {
+          "title": "33. Check whether a list contains an even number.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question33.java",
+            "value": "static boolean q33(List<Integer> nums) {\n    return nums.stream().anyMatch(n -> n % 2 == 0);\n}"
+          }
+        },
+        {
+          "title": "34. Check whether all numbers are positive.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question34.java",
+            "value": "static boolean q34(List<Integer> nums) {\n    return nums.stream().allMatch(n -> n > 0);\n}"
+          }
+        },
+        {
+          "title": "35. Check whether none of the numbers are negative.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question35.java",
+            "value": "static boolean q35(List<Integer> nums) {\n    return nums.stream().noneMatch(n -> n < 0);\n}"
+          }
+        },
+        {
+          "title": "36. Convert a list of integers into a set.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question36.java",
+            "value": "static Set<Integer> q36(List<Integer> nums) {\n    return nums.stream().collect(Collectors.toSet());\n}"
+          }
+        },
+        {
+          "title": "37. Convert a list of strings into an array.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question37.java",
+            "value": "static String[] q37(List<String> words) {\n    return words.stream().toArray(String[]::new);\n}"
+          }
+        },
+        {
+          "title": "38. Join all strings using a comma.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question38.java",
+            "value": "static String q38(List<String> words) {\n    return words.stream().collect(Collectors.joining(\",\"));\n}"
+          }
+        },
+        {
+          "title": "39. Multiply each number by 10.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question39.java",
+            "value": "static List<Long> q39(List<Integer> nums) {\n    return nums.stream().map(n -> n * 10L).toList();\n}"
+          }
+        },
+        {
+          "title": "40. Find the sum of squares of even numbers.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question40.java",
+            "value": "static long q40(List<Integer> nums) {\n    return nums.stream().filter(n -> n % 2 == 0).mapToLong(n -> (long) n * n).sum();\n}"
+          }
+        }
+      ]
+    },
+    {
+      "id": "level-2",
+      "title": "Level 2: Easy to Intermediate (41-80)",
+      "paragraphs": [],
+      "concepts": [
+        {
+          "title": "41. Find the second-highest number.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question41.java",
+            "value": "static Optional<Integer> q41(List<Integer> nums) {\n    return nums.stream().distinct().sorted(Comparator.reverseOrder()).skip(1).findFirst();\n}"
+          }
+        },
+        {
+          "title": "42. Find the second-lowest number.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question42.java",
+            "value": "static Optional<Integer> q42(List<Integer> nums) {\n    return nums.stream().distinct().sorted().skip(1).findFirst();\n}"
+          }
+        },
+        {
+          "title": "43. Find the third-highest number.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question43.java",
+            "value": "static Optional<Integer> q43(List<Integer> nums) {\n    return nums.stream().distinct().sorted(Comparator.reverseOrder()).skip(2).findFirst();\n}"
+          }
+        },
+        {
+          "title": "44. Find the Nth-highest distinct number.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question44.java",
+            "value": "static Optional<Integer> q44(List<Integer> nums, int n) {\n    if (n < 1) throw new IllegalArgumentException(\"n must be at least 1\");\n    return nums.stream().distinct().sorted(Comparator.reverseOrder()).skip(n - 1L).findFirst();\n}"
+          }
+        },
+        {
+          "title": "45. Find the top five highest distinct numbers.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question45.java",
+            "value": "static List<Integer> q45(List<Integer> nums) {\n    return nums.stream().distinct().sorted(Comparator.reverseOrder()).limit(5).toList();\n}"
+          }
+        },
+        {
+          "title": "46. Find the bottom five distinct numbers.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question46.java",
+            "value": "static List<Integer> q46(List<Integer> nums) {\n    return nums.stream().distinct().sorted().limit(5).toList();\n}"
+          }
+        },
+        {
+          "title": "47. Find duplicate elements in a list.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question47.java",
+            "value": "static List<Integer> q47(List<Integer> nums) {\n    Set<Integer> seen = new HashSet<>();\n    return nums.stream().filter(n -> !seen.add(n)).distinct().toList();\n}"
+          }
+        },
+        {
+          "title": "48. Find elements that occur exactly once.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question48.java",
+            "value": "static List<Integer> q48(List<Integer> nums) {\n    return nums.stream()\n            .collect(Collectors.groupingBy(Function.identity(), LinkedHashMap::new, Collectors.counting()))\n            .entrySet().stream()\n            .filter(e -> e.getValue() == 1)\n            .map(Map.Entry::getKey)\n            .toList();\n}"
+          }
+        },
+        {
+          "title": "49. Find the frequency of each element.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question49.java",
+            "value": "static Map<Integer, Long> q49(List<Integer> nums) {\n    return nums.stream()\n            .collect(Collectors.groupingBy(Function.identity(), LinkedHashMap::new, Collectors.counting()));\n}"
+          }
+        },
+        {
+          "title": "50. Find the most frequently occurring element.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question50.java",
+            "value": "static Optional<Integer> q50(List<Integer> nums) {\n    return nums.stream()\n            .collect(Collectors.groupingBy(Function.identity(), LinkedHashMap::new, Collectors.counting()))\n            .entrySet().stream()\n            .max(Map.Entry.comparingByValue())\n            .map(Map.Entry::getKey);\n}"
+          }
+        },
+        {
+          "title": "51. Find the least frequently occurring element.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question51.java",
+            "value": "static Optional<Integer> q51(List<Integer> nums) {\n    return nums.stream()\n            .collect(Collectors.groupingBy(Function.identity(), LinkedHashMap::new, Collectors.counting()))\n            .entrySet().stream()\n            .min(Map.Entry.comparingByValue())\n            .map(Map.Entry::getKey);\n}"
+          }
+        },
+        {
+          "title": "52. Find the first non-repeated character in a string.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question52.java",
+            "value": "static Optional<Character> q52(String text) {\n    return text.chars().mapToObj(c -> (char) c)\n            .collect(Collectors.groupingBy(Function.identity(), LinkedHashMap::new, Collectors.counting()))\n            .entrySet().stream()\n            .filter(e -> e.getValue() == 1)\n            .map(Map.Entry::getKey)\n            .findFirst();\n}"
+          }
+        },
+        {
+          "title": "53. Find the first repeated character in a string.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question53.java",
+            "value": "static Optional<Character> q53(String text) {\n    Set<Character> seen = new HashSet<>();\n    return text.chars().mapToObj(c -> (char) c).filter(c -> !seen.add(c)).findFirst();\n}"
+          }
+        },
+        {
+          "title": "54. Find the frequency of every character in a string.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question54.java",
+            "value": "static Map<Character, Long> q54(String text) {\n    return text.chars().mapToObj(c -> (char) c)\n            .collect(Collectors.groupingBy(Function.identity(), LinkedHashMap::new, Collectors.counting()));\n}"
+          }
+        },
+        {
+          "title": "55. Find duplicate characters in a string.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question55.java",
+            "value": "static List<Character> q55(String text) {\n    Set<Character> seen = new HashSet<>();\n    return text.chars().mapToObj(c -> (char) c).filter(c -> !seen.add(c)).distinct().toList();\n}"
+          }
+        },
+        {
+          "title": "56. Remove duplicate characters from a string.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question56.java",
+            "value": "static String q56(String text) {\n    return text.chars().distinct()\n            .collect(StringBuilder::new, (sb, c) -> sb.append((char) c), StringBuilder::append)\n            .toString();\n}"
+          }
+        },
+        {
+          "title": "57. Count vowels in a string.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question57.java",
+            "value": "static long q57(String text) {\n    return text.chars().filter(c -> \"aeiouAEIOU\".indexOf(c) >= 0).count();\n}"
+          }
+        },
+        {
+          "title": "58. Count consonants in a string.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question58.java",
+            "value": "static long q58(String text) {\n    return text.chars()\n            .filter(Character::isLetter)\n            .filter(c -> \"aeiouAEIOU\".indexOf(c) < 0)\n            .count();\n}"
+          }
+        },
+        {
+          "title": "59. Reverse each string in a list.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question59.java",
+            "value": "static List<String> q59(List<String> words) {\n    return words.stream().map(s -> new StringBuilder(s).reverse().toString()).toList();\n}"
+          }
+        },
+        {
+          "title": "60. Find all palindrome strings in a list.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question60.java",
+            "value": "static List<String> q60(List<String> words) {\n    return words.stream()\n            .filter(s -> new StringBuilder(s).reverse().toString().equalsIgnoreCase(s))\n            .toList();\n}"
+          }
+        },
+        {
+          "title": "61. Find the longest string in a list.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question61.java",
+            "value": "static Optional<String> q61(List<String> words) {\n    return words.stream().max(Comparator.comparingInt(String::length));\n}"
+          }
+        },
+        {
+          "title": "62. Find the shortest string in a list.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question62.java",
+            "value": "static Optional<String> q62(List<String> words) {\n    return words.stream().min(Comparator.comparingInt(String::length));\n}"
+          }
+        },
+        {
+          "title": "63. Sort strings based on their length.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question63.java",
+            "value": "static List<String> q63(List<String> words) {\n    return words.stream()\n            .sorted(Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder()))\n            .toList();\n}"
+          }
+        },
+        {
+          "title": "64. Group strings based on their length.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question64.java",
+            "value": "static Map<Integer, List<String>> q64(List<String> words) {\n    return words.stream().collect(Collectors.groupingBy(String::length));\n}"
+          }
+        },
+        {
+          "title": "65. Group strings based on their first character.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question65.java",
+            "value": "static Map<Character, List<String>> q65(List<String> words) {\n    return words.stream()\n            .filter(s -> !s.isEmpty())\n            .collect(Collectors.groupingBy(s -> s.charAt(0)));\n}"
+          }
+        },
+        {
+          "title": "66. Find the frequency of each word in a sentence.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question66.java",
+            "value": "static Map<String, Long> q66(String sentence) {\n    return Arrays.stream(sentence.toLowerCase(Locale.ROOT).split(\"\\\\W+\"))\n            .filter(w -> !w.isEmpty())\n            .collect(Collectors.groupingBy(Function.identity(), LinkedHashMap::new, Collectors.counting()));\n}"
+          }
+        },
+        {
+          "title": "67. Find the most frequently occurring word.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question67.java",
+            "value": "static Optional<String> q67(String sentence) {\n    return Arrays.stream(sentence.toLowerCase(Locale.ROOT).split(\"\\\\W+\"))\n            .filter(w -> !w.isEmpty())\n            .collect(Collectors.groupingBy(Function.identity(), LinkedHashMap::new, Collectors.counting()))\n            .entrySet().stream()\n            .max(Map.Entry.comparingByValue())\n            .map(Map.Entry::getKey);\n}"
+          }
+        },
+        {
+          "title": "68. Find all unique words in a sentence.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question68.java",
+            "value": "static List<String> q68(String sentence) {\n    return Arrays.stream(sentence.toLowerCase(Locale.ROOT).split(\"\\\\W+\"))\n            .filter(w -> !w.isEmpty())\n            .distinct()\n            .toList();\n}"
+          }
+        },
+        {
+          "title": "69. Merge two lists into a single list.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question69.java",
+            "value": "static List<Integer> q69(List<Integer> a, List<Integer> b) {\n    return Stream.concat(a.stream(), b.stream()).toList();\n}"
+          }
+        },
+        {
+          "title": "70. Merge two lists and remove duplicates.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question70.java",
+            "value": "static List<Integer> q70(List<Integer> a, List<Integer> b) {\n    return Stream.concat(a.stream(), b.stream()).distinct().toList();\n}"
+          }
+        },
+        {
+          "title": "71. Find common elements between two lists.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question71.java",
+            "value": "static List<Integer> q71(List<Integer> a, List<Integer> b) {\n    Set<Integer> other = new HashSet<>(b);\n    return a.stream().filter(other::contains).distinct().toList();\n}"
+          }
+        },
+        {
+          "title": "72. Find elements present in the first list but not the second.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question72.java",
+            "value": "static List<Integer> q72(List<Integer> a, List<Integer> b) {\n    Set<Integer> other = new HashSet<>(b);\n    return a.stream().filter(n -> !other.contains(n)).toList();\n}"
+          }
+        },
+        {
+          "title": "73. Find elements present exclusively in either of two lists.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question73.java",
+            "value": "static List<Integer> q73(List<Integer> a, List<Integer> b) {\n    Set<Integer> first = new HashSet<>(a);\n    Set<Integer> second = new HashSet<>(b);\n    return Stream.concat(\n            a.stream().filter(n -> !second.contains(n)),\n            b.stream().filter(n -> !first.contains(n)))\n            .distinct()\n            .toList();\n}"
+          }
+        },
+        {
+          "title": "74. Flatten a nested list of integers.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question74.java",
+            "value": "static List<Integer> q74(List<List<Integer>> nested) {\n    return nested.stream().flatMap(List::stream).toList();\n}"
+          }
+        },
+        {
+          "title": "75. Flatten a nested list of strings.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question75.java",
+            "value": "static List<String> q75(List<List<String>> nested) {\n    return nested.stream().flatMap(List::stream).toList();\n}"
+          }
+        },
+        {
+          "title": "76. Partition numbers into even and odd groups.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question76.java",
+            "value": "static Map<Boolean, List<Integer>> q76(List<Integer> nums) {\n    return nums.stream().collect(Collectors.partitioningBy(n -> n % 2 == 0));\n}"
+          }
+        },
+        {
+          "title": "77. Partition strings into empty and non-empty groups.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question77.java",
+            "value": "static Map<Boolean, List<String>> q77(List<String> words) {\n    return words.stream().collect(Collectors.partitioningBy(String::isEmpty));\n}"
+          }
+        },
+        {
+          "title": "78. Convert a list of strings into a map of string lengths.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question78.java",
+            "value": "static Map<String, Integer> q78(List<String> words) {\n    return words.stream()\n            .collect(Collectors.toMap(Function.identity(), String::length, (a, b) -> a, LinkedHashMap::new));\n}"
+          }
+        },
+        {
+          "title": "79. Generate the first 100 natural numbers using streams.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question79.java",
+            "value": "static List<Integer> q79() {\n    return IntStream.rangeClosed(1, 100).boxed().toList();\n}"
+          }
+        },
+        {
+          "title": "80. Generate the first 20 numbers divisible by 7.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question80.java",
+            "value": "static List<Integer> q80() {\n    return IntStream.iterate(7, n -> n + 7).limit(20).boxed().toList();\n}"
+          }
+        }
+      ]
+    },
+    {
+      "id": "level-3",
+      "title": "Level 3: Employee-Based Questions (81-120)",
+      "paragraphs": [],
+      "concepts": [
+        {
+          "title": "81. Find employees whose salary is greater than ₹50,000.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question81.java",
+            "value": "static List<Employee> q81(List<Employee> emps) {\n    return emps.stream().filter(e -> e.salary() > 50_000).toList();\n}"
+          }
+        },
+        {
+          "title": "82. Find employees whose age is greater than 30.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question82.java",
+            "value": "static List<Employee> q82(List<Employee> emps) {\n    return emps.stream().filter(e -> e.age() > 30).toList();\n}"
+          }
+        },
+        {
+          "title": "83. Find employees belonging to the IT department.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question83.java",
+            "value": "static List<Employee> q83(List<Employee> emps) {\n    return emps.stream().filter(e -> \"IT\".equals(e.department())).toList();\n}"
+          }
+        },
+        {
+          "title": "84. Find employees belonging to multiple specified departments.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question84.java",
+            "value": "static List<Employee> q84(List<Employee> emps, Set<String> departments) {\n    return emps.stream().filter(e -> departments.contains(e.department())).toList();\n}"
+          }
+        },
+        {
+          "title": "85. Find employees whose names start with A.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question85.java",
+            "value": "static List<Employee> q85(List<Employee> emps) {\n    return emps.stream().filter(e -> e.name().startsWith(\"A\")).toList();\n}"
+          }
+        },
+        {
+          "title": "86. Find employees who joined after a specific date.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question86.java",
+            "value": "static List<Employee> q86(List<Employee> emps, LocalDate date) {\n    return emps.stream().filter(e -> e.joiningDate().isAfter(date)).toList();\n}"
+          }
+        },
+        {
+          "title": "87. Find employees who have completed five years of service.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question87.java",
+            "value": "static List<Employee> q87(List<Employee> emps) {\n    LocalDate cutoff = LocalDate.now().minusYears(5);\n    return emps.stream().filter(e -> !e.joiningDate().isAfter(cutoff)).toList();\n}"
+          }
+        },
+        {
+          "title": "88. Find all unique employee departments.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question88.java",
+            "value": "static Set<String> q88(List<Employee> emps) {\n    return emps.stream().map(Employee::department).collect(Collectors.toCollection(TreeSet::new));\n}"
+          }
+        },
+        {
+          "title": "89. Find all unique employee cities.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question89.java",
+            "value": "static Set<String> q89(List<Employee> emps) {\n    return emps.stream().map(Employee::city).collect(Collectors.toCollection(TreeSet::new));\n}"
+          }
+        },
+        {
+          "title": "90. Count the total number of employees.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question90.java",
+            "value": "static long q90(List<Employee> emps) {\n    return emps.stream().count();\n}"
+          }
+        },
+        {
+          "title": "91. Count male and female employees separately.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question91.java",
+            "value": "static Map<String, Long> q91(List<Employee> emps) {\n    return emps.stream().collect(Collectors.groupingBy(Employee::gender, Collectors.counting()));\n}"
+          }
+        },
+        {
+          "title": "92. Count employees in each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question92.java",
+            "value": "static Map<String, Long> q92(List<Employee> emps) {\n    return emps.stream().collect(Collectors.groupingBy(Employee::department, Collectors.counting()));\n}"
+          }
+        },
+        {
+          "title": "93. Count employees in each city.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question93.java",
+            "value": "static Map<String, Long> q93(List<Employee> emps) {\n    return emps.stream().collect(Collectors.groupingBy(Employee::city, Collectors.counting()));\n}"
+          }
+        },
+        {
+          "title": "94. Find the highest-paid employee.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question94.java",
+            "value": "static Optional<Employee> q94(List<Employee> emps) {\n    return emps.stream().max(Comparator.comparingDouble(Employee::salary));\n}"
+          }
+        },
+        {
+          "title": "95. Find the lowest-paid employee.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question95.java",
+            "value": "static Optional<Employee> q95(List<Employee> emps) {\n    return emps.stream().min(Comparator.comparingDouble(Employee::salary));\n}"
+          }
+        },
+        {
+          "title": "96. Find the second-highest-paid employee.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question96.java",
+            "value": "static Optional<Employee> q96(List<Employee> emps) {\n    return emps.stream()\n            .sorted(Comparator.comparingDouble(Employee::salary).reversed())\n            .skip(1)\n            .findFirst();\n}"
+          }
+        },
+        {
+          "title": "97. Find employees receiving the second-highest distinct salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question97.java",
+            "value": "static List<Employee> q97(List<Employee> emps) {\n    return emps.stream()\n            .map(Employee::salary)\n            .distinct()\n            .sorted(Comparator.reverseOrder())\n            .skip(1)\n            .findFirst()\n            .map(target -> emps.stream().filter(e -> e.salary().equals(target)).toList())\n            .orElseGet(List::of);\n}"
+          }
+        },
+        {
+          "title": "98. Find the third-highest distinct employee salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question98.java",
+            "value": "static Optional<Double> q98(List<Employee> emps) {\n    return emps.stream().map(Employee::salary).distinct()\n            .sorted(Comparator.reverseOrder()).skip(2).findFirst();\n}"
+          }
+        },
+        {
+          "title": "99. Find the Nth-highest distinct employee salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question99.java",
+            "value": "static Optional<Double> q99(List<Employee> emps, int n) {\n    if (n < 1) throw new IllegalArgumentException(\"n must be at least 1\");\n    return emps.stream().map(Employee::salary).distinct()\n            .sorted(Comparator.reverseOrder()).skip(n - 1L).findFirst();\n}"
+          }
+        },
+        {
+          "title": "100. Find the top three highest-paid employees.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question100.java",
+            "value": "static List<Employee> q100(List<Employee> emps) {\n    return emps.stream()\n            .sorted(Comparator.comparingDouble(Employee::salary).reversed())\n            .limit(3)\n            .toList();\n}"
+          }
+        },
+        {
+          "title": "101. Find the youngest employee.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question101.java",
+            "value": "static Optional<Employee> q101(List<Employee> emps) {\n    return emps.stream().min(Comparator.comparingInt(Employee::age));\n}"
+          }
+        },
+        {
+          "title": "102. Find the oldest employee.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question102.java",
+            "value": "static Optional<Employee> q102(List<Employee> emps) {\n    return emps.stream().max(Comparator.comparingInt(Employee::age));\n}"
+          }
+        },
+        {
+          "title": "103. Find the average salary of all employees.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question103.java",
+            "value": "static OptionalDouble q103(List<Employee> emps) {\n    return emps.stream().mapToDouble(Employee::salary).average();\n}"
+          }
+        },
+        {
+          "title": "104. Find the total salary of all employees.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question104.java",
+            "value": "static double q104(List<Employee> emps) {\n    return emps.stream().mapToDouble(Employee::salary).sum();\n}"
+          }
+        },
+        {
+          "title": "105. Find the average age of employees.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question105.java",
+            "value": "static OptionalDouble q105(List<Employee> emps) {\n    return emps.stream().mapToInt(Employee::age).average();\n}"
+          }
+        },
+        {
+          "title": "106. Group employees by department.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question106.java",
+            "value": "static Map<String, List<Employee>> q106(List<Employee> emps) {\n    return emps.stream().collect(Collectors.groupingBy(Employee::department));\n}"
+          }
+        },
+        {
+          "title": "107. Group employees by gender.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question107.java",
+            "value": "static Map<String, List<Employee>> q107(List<Employee> emps) {\n    return emps.stream().collect(Collectors.groupingBy(Employee::gender));\n}"
+          }
+        },
+        {
+          "title": "108. Group employees by city.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question108.java",
+            "value": "static Map<String, List<Employee>> q108(List<Employee> emps) {\n    return emps.stream().collect(Collectors.groupingBy(Employee::city));\n}"
+          }
+        },
+        {
+          "title": "109. Group employees by joining year.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question109.java",
+            "value": "static Map<Integer, List<Employee>> q109(List<Employee> emps) {\n    return emps.stream()\n            .collect(Collectors.groupingBy(e -> e.joiningDate().getYear(), TreeMap::new, Collectors.toList()));\n}"
+          }
+        },
+        {
+          "title": "110. Group employees by department and gender.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question110.java",
+            "value": "static Map<String, Map<String, List<Employee>>> q110(List<Employee> emps) {\n    return emps.stream().collect(Collectors.groupingBy(Employee::department,\n            Collectors.groupingBy(Employee::gender)));\n}"
+          }
+        },
+        {
+          "title": "111. Find the average salary of each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question111.java",
+            "value": "static Map<String, Double> q111(List<Employee> emps) {\n    return emps.stream().collect(Collectors.groupingBy(Employee::department,\n            Collectors.averagingDouble(Employee::salary)));\n}"
+          }
+        },
+        {
+          "title": "112. Find the total salary of each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question112.java",
+            "value": "static Map<String, Double> q112(List<Employee> emps) {\n    return emps.stream().collect(Collectors.groupingBy(Employee::department,\n            Collectors.summingDouble(Employee::salary)));\n}"
+          }
+        },
+        {
+          "title": "113. Find the highest-paid employee in each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question113.java",
+            "value": "static Map<String, Employee> q113(List<Employee> emps) {\n    return emps.stream().collect(Collectors.toMap(Employee::department, Function.identity(),\n            BinaryOperator.maxBy(Comparator.comparingDouble(Employee::salary))));\n}"
+          }
+        },
+        {
+          "title": "114. Find the lowest-paid employee in each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question114.java",
+            "value": "static Map<String, Employee> q114(List<Employee> emps) {\n    return emps.stream().collect(Collectors.toMap(Employee::department, Function.identity(),\n            BinaryOperator.minBy(Comparator.comparingDouble(Employee::salary))));\n}"
+          }
+        },
+        {
+          "title": "115. Find the second-highest distinct salary in each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question115.java",
+            "value": "static Map<String, Optional<Double>> q115(List<Employee> emps) {\n    return emps.stream().collect(Collectors.groupingBy(Employee::department,\n            Collectors.collectingAndThen(\n                    Collectors.mapping(Employee::salary, Collectors.toList()),\n                    salaries -> salaries.stream().distinct()\n                            .sorted(Comparator.reverseOrder()).skip(1).findFirst())));\n}"
+          }
+        },
+        {
+          "title": "116. Find the youngest employee in each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question116.java",
+            "value": "static Map<String, Employee> q116(List<Employee> emps) {\n    return emps.stream().collect(Collectors.toMap(Employee::department, Function.identity(),\n            BinaryOperator.minBy(Comparator.comparingInt(Employee::age))));\n}"
+          }
+        },
+        {
+          "title": "117. Find the department with the highest number of employees.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question117.java",
+            "value": "static Optional<String> q117(List<Employee> emps) {\n    return emps.stream()\n            .collect(Collectors.groupingBy(Employee::department, Collectors.counting()))\n            .entrySet().stream()\n            .max(Map.Entry.comparingByValue())\n            .map(Map.Entry::getKey);\n}"
+          }
+        },
+        {
+          "title": "118. Find the department with the highest average salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question118.java",
+            "value": "static Optional<String> q118(List<Employee> emps) {\n    return emps.stream()\n            .collect(Collectors.groupingBy(Employee::department, Collectors.averagingDouble(Employee::salary)))\n            .entrySet().stream()\n            .max(Map.Entry.comparingByValue())\n            .map(Map.Entry::getKey);\n}"
+          }
+        },
+        {
+          "title": "119. Find departments having more than five employees.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question119.java",
+            "value": "static List<String> q119(List<Employee> emps) {\n    return emps.stream()\n            .collect(Collectors.groupingBy(Employee::department, Collectors.counting()))\n            .entrySet().stream()\n            .filter(e -> e.getValue() > 5)\n            .map(Map.Entry::getKey)\n            .toList();\n}"
+          }
+        },
+        {
+          "title": "120. Find employees earning more than their department's average salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question120.java",
+            "value": "static List<Employee> q120(List<Employee> emps) {\n    Map<String, Double> averages = emps.stream().collect(Collectors.groupingBy(Employee::department,\n            Collectors.averagingDouble(Employee::salary)));\n    return emps.stream().filter(e -> e.salary() > averages.get(e.department())).toList();\n}"
+          }
+        }
+      ]
+    },
+    {
+      "id": "level-4",
+      "title": "Level 4: Advanced Collections and Aggregation (121-150)",
+      "paragraphs": [],
+      "concepts": [
+        {
+          "title": "121. Sort employees by salary in descending order.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question121.java",
+            "value": "static List<Employee> q121(List<Employee> emps) {\n    return emps.stream().sorted(Comparator.comparingDouble(Employee::salary).reversed()).toList();\n}"
+          }
+        },
+        {
+          "title": "122. Sort employees by department and then by salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question122.java",
+            "value": "static List<Employee> q122(List<Employee> emps) {\n    return emps.stream()\n            .sorted(Comparator.comparing(Employee::department).thenComparingDouble(Employee::salary))\n            .toList();\n}"
+          }
+        },
+        {
+          "title": "123. Sort employees by age, salary and name.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question123.java",
+            "value": "static List<Employee> q123(List<Employee> emps) {\n    return emps.stream()\n            .sorted(Comparator.comparingInt(Employee::age)\n                    .thenComparingDouble(Employee::salary)\n                    .thenComparing(Employee::name))\n            .toList();\n}"
+          }
+        },
+        {
+          "title": "124. Sort employees while handling null salaries.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question124.java",
+            "value": "static List<Employee> q124(List<Employee> emps) {\n    return emps.stream()\n            .sorted(Comparator.comparing(Employee::salary,\n                    Comparator.nullsLast(Comparator.<Double>naturalOrder())))\n            .toList();\n}"
+          }
+        },
+        {
+          "title": "125. Convert a list of employees into a map using employee ID as the key.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question125.java",
+            "value": "static Map<Long, Employee> q125(List<Employee> emps) {\n    return emps.stream().collect(Collectors.toMap(Employee::id, Function.identity()));\n}"
+          }
+        },
+        {
+          "title": "126. Convert a list of employees into a map of employee names and salaries.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question126.java",
+            "value": "static Map<String, Double> q126(List<Employee> emps) {\n    // Names can repeat, so their salaries are added together.\n    return emps.stream().collect(Collectors.toMap(Employee::name, Employee::salary, Double::sum));\n}"
+          }
+        },
+        {
+          "title": "127. Handle duplicate employee IDs while converting a list into a map.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question127.java",
+            "value": "static Map<Long, Employee> q127(List<Employee> emps) {\n    // Keeps the first record seen for each ID.\n    return emps.stream().collect(Collectors.toMap(Employee::id, Function.identity(),\n            (first, duplicate) -> first, LinkedHashMap::new));\n}"
+          }
+        },
+        {
+          "title": "128. Retain the highest-paid employee when duplicate employee IDs exist.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question128.java",
+            "value": "static Map<Long, Employee> q128(List<Employee> emps) {\n    return emps.stream().collect(Collectors.toMap(Employee::id, Function.identity(),\n            BinaryOperator.maxBy(Comparator.comparingDouble(Employee::salary))));\n}"
+          }
+        },
+        {
+          "title": "129. Group employees by department and collect only their names.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question129.java",
+            "value": "static Map<String, List<String>> q129(List<Employee> emps) {\n    return emps.stream().collect(Collectors.groupingBy(Employee::department,\n            Collectors.mapping(Employee::name, Collectors.toList())));\n}"
+          }
+        },
+        {
+          "title": "130. Group employees by department and collect their salaries.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question130.java",
+            "value": "static Map<String, List<Double>> q130(List<Employee> emps) {\n    return emps.stream().collect(Collectors.groupingBy(Employee::department,\n            Collectors.mapping(Employee::salary, Collectors.toList())));\n}"
+          }
+        },
+        {
+          "title": "131. Find the top three highest-paid employees in each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question131.java",
+            "value": "static Map<String, List<Employee>> q131(List<Employee> emps) {\n    return emps.stream().collect(Collectors.groupingBy(Employee::department,\n            Collectors.collectingAndThen(Collectors.toList(), group -> group.stream()\n                    .sorted(Comparator.comparingDouble(Employee::salary).reversed())\n                    .limit(3)\n                    .toList())));\n}"
+          }
+        },
+        {
+          "title": "132. Find the three lowest-paid employees in each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question132.java",
+            "value": "static Map<String, List<Employee>> q132(List<Employee> emps) {\n    return emps.stream().collect(Collectors.groupingBy(Employee::department,\n            Collectors.collectingAndThen(Collectors.toList(), group -> group.stream()\n                    .sorted(Comparator.comparingDouble(Employee::salary))\n                    .limit(3)\n                    .toList())));\n}"
+          }
+        },
+        {
+          "title": "133. Find the median employee salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question133.java",
+            "value": "static OptionalDouble q133(List<Employee> emps) {\n    double[] s = emps.stream().mapToDouble(Employee::salary).sorted().toArray();\n    if (s.length == 0) return OptionalDouble.empty();\n    return OptionalDouble.of((s[(s.length - 1) / 2] + s[s.length / 2]) / 2);\n}"
+          }
+        },
+        {
+          "title": "134. Find the median salary of each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question134.java",
+            "value": "static Map<String, Double> q134(List<Employee> emps) {\n    return emps.stream().collect(Collectors.groupingBy(Employee::department,\n            Collectors.collectingAndThen(Collectors.toList(), group -> {\n                double[] s = group.stream().mapToDouble(Employee::salary).sorted().toArray();\n                return (s[(s.length - 1) / 2] + s[s.length / 2]) / 2;\n            })));\n}"
+          }
+        },
+        {
+          "title": "135. Find employees having identical salaries.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question135.java",
+            "value": "static Map<Double, List<Employee>> q135(List<Employee> emps) {\n    return emps.stream()\n            .collect(Collectors.groupingBy(Employee::salary))\n            .entrySet().stream()\n            .filter(e -> e.getValue().size() > 1)\n            .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));\n}"
+          }
+        },
+        {
+          "title": "136. Find employees having unique salaries.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question136.java",
+            "value": "static List<Employee> q136(List<Employee> emps) {\n    return emps.stream()\n            .collect(Collectors.groupingBy(Employee::salary))\n            .values().stream()\n            .filter(group -> group.size() == 1)\n            .flatMap(List::stream)\n            .toList();\n}"
+          }
+        },
+        {
+          "title": "137. Find employees whose salaries are above the company average.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question137.java",
+            "value": "static List<Employee> q137(List<Employee> emps) {\n    double average = emps.stream().mapToDouble(Employee::salary).average().orElse(0);\n    return emps.stream().filter(e -> e.salary() > average).toList();\n}"
+          }
+        },
+        {
+          "title": "138. Calculate the percentage of employees in each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question138.java",
+            "value": "static Map<String, Double> q138(List<Employee> emps) {\n    return emps.stream().collect(Collectors.groupingBy(Employee::department,\n            Collectors.collectingAndThen(Collectors.counting(), c -> c * 100.0 / emps.size())));\n}"
+          }
+        },
+        {
+          "title": "139. Find the salary difference between the highest and lowest-paid employees.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question139.java",
+            "value": "static double q139(List<Employee> emps) {\n    DoubleSummaryStatistics stats = emps.stream().mapToDouble(Employee::salary).summaryStatistics();\n    return stats.getCount() == 0 ? 0 : stats.getMax() - stats.getMin();\n}"
+          }
+        },
+        {
+          "title": "140. Find the salary difference between consecutive employees after sorting.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question140.java",
+            "value": "static List<Double> q140(List<Employee> emps) {\n    double[] s = emps.stream().mapToDouble(Employee::salary).sorted().toArray();\n    return IntStream.range(1, s.length).mapToObj(i -> s[i] - s[i - 1]).toList();\n}"
+          }
+        },
+        {
+          "title": "141. Partition employees based on whether their salary exceeds ₹1 lakh.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question141.java",
+            "value": "static Map<Boolean, List<Employee>> q141(List<Employee> emps) {\n    return emps.stream().collect(Collectors.partitioningBy(e -> e.salary() > 100_000));\n}"
+          }
+        },
+        {
+          "title": "142. Partition employees based on employment status.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question142.java",
+            "value": "static Map<Boolean, List<Employee>> q142(List<Employee> emps) {\n    return emps.stream().collect(Collectors.partitioningBy(Employee::active));\n}"
+          }
+        },
+        {
+          "title": "143. Group employees into different age ranges.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question143.java",
+            "value": "static Map<String, List<Employee>> q143(List<Employee> emps) {\n    return emps.stream().collect(Collectors.groupingBy(e ->\n            e.age() < 25 ? \"Under 25\" : e.age() < 35 ? \"25-34\" : e.age() < 45 ? \"35-44\" : \"45+\"));\n}"
+          }
+        },
+        {
+          "title": "144. Group employees into different salary ranges.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question144.java",
+            "value": "static Map<String, List<Employee>> q144(List<Employee> emps) {\n    return emps.stream().collect(Collectors.groupingBy(e ->\n            e.salary() < 50_000 ? \"Below 50K\"\n                    : e.salary() <= 100_000 ? \"50K-1L\"\n                    : e.salary() <= 200_000 ? \"1L-2L\" : \"Above 2L\"));\n}"
+          }
+        },
+        {
+          "title": "145. Calculate the average salary of male and female employees in each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question145.java",
+            "value": "static Map<String, Map<String, Double>> q145(List<Employee> emps) {\n    return emps.stream().collect(Collectors.groupingBy(Employee::department,\n            Collectors.groupingBy(Employee::gender, Collectors.averagingDouble(Employee::salary))));\n}"
+          }
+        },
+        {
+          "title": "146. Find the department having the maximum total salary expenditure.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question146.java",
+            "value": "static Optional<String> q146(List<Employee> emps) {\n    return emps.stream()\n            .collect(Collectors.groupingBy(Employee::department, Collectors.summingDouble(Employee::salary)))\n            .entrySet().stream()\n            .max(Map.Entry.comparingByValue())\n            .map(Map.Entry::getKey);\n}"
+          }
+        },
+        {
+          "title": "147. Find departments where all employees earn more than ₹50,000.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question147.java",
+            "value": "static List<String> q147(List<Employee> emps) {\n    return emps.stream()\n            .collect(Collectors.groupingBy(Employee::department))\n            .entrySet().stream()\n            .filter(d -> d.getValue().stream().allMatch(e -> e.salary() > 50_000))\n            .map(Map.Entry::getKey)\n            .toList();\n}"
+          }
+        },
+        {
+          "title": "148. Find departments where at least one employee earns more than ₹2 lakh.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question148.java",
+            "value": "static Set<String> q148(List<Employee> emps) {\n    return emps.stream()\n            .filter(e -> e.salary() > 200_000)\n            .map(Employee::department)\n            .collect(Collectors.toSet());\n}"
+          }
+        },
+        {
+          "title": "149. Find the most common employee name in the company.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question149.java",
+            "value": "static Optional<String> q149(List<Employee> emps) {\n    return emps.stream()\n            .collect(Collectors.groupingBy(Employee::name, Collectors.counting()))\n            .entrySet().stream()\n            .max(Map.Entry.comparingByValue())\n            .map(Map.Entry::getKey);\n}"
+          }
+        },
+        {
+          "title": "150. Find employees who share the same name but have different IDs.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question150.java",
+            "value": "static Map<String, List<Employee>> q150(List<Employee> emps) {\n    return emps.stream()\n            .collect(Collectors.groupingBy(Employee::name))\n            .entrySet().stream()\n            .filter(e -> e.getValue().stream().map(Employee::id).distinct().count() > 1)\n            .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));\n}"
+          }
+        }
+      ]
+    },
+    {
+      "id": "level-5",
+      "title": "Level 5: Spring Boot Real-World Questions (151-180)",
+      "paragraphs": [],
+      "concepts": [
+        {
+          "title": "151. Convert a list of JPA entities into a list of DTOs.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question151.java",
+            "value": "static List<UserDto> q151(List<User> users) {\n    return users.stream().map(u -> new UserDto(u.id(), u.name(), u.email())).toList();\n}"
+          }
+        },
+        {
+          "title": "152. Convert a list of DTOs into a list of entities.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question152.java",
+            "value": "static List<User> q152(List<UserDto> dtos) {\n    return dtos.stream().map(d -> new User(d.id(), d.name(), d.email(), true)).toList();\n}"
+          }
+        },
+        {
+          "title": "153. Filter active users from a repository response.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question153.java",
+            "value": "static List<User> q153(List<User> users) {\n    return users.stream().filter(User::active).toList();\n}"
+          }
+        },
+        {
+          "title": "154. Filter users based on multiple optional request parameters.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question154.java",
+            "value": "static List<User> q154(List<User> users, String name, String email, Boolean active) {\n    return users.stream()\n            .filter(u -> name == null || u.name().toLowerCase(Locale.ROOT).contains(name.toLowerCase(Locale.ROOT)))\n            .filter(u -> email == null || u.email().equalsIgnoreCase(email))\n            .filter(u -> active == null || u.active() == active)\n            .toList();\n}"
+          }
+        },
+        {
+          "title": "155. Remove duplicate records from an API response using record IDs.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question155.java",
+            "value": "static List<User> q155(List<User> users) {\n    return List.copyOf(users.stream()\n            .collect(Collectors.toMap(User::id, Function.identity(), (a, b) -> a, LinkedHashMap::new))\n            .values());\n}"
+          }
+        },
+        {
+          "title": "156. Merge responses received from two different REST APIs.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question156.java",
+            "value": "static List<UserDto> q156(List<UserDto> primary, List<UserDto> secondary) {\n    // The primary response wins when both contain the same ID.\n    return List.copyOf(Stream.concat(primary.stream(), secondary.stream())\n            .collect(Collectors.toMap(UserDto::id, Function.identity(), (a, b) -> a, LinkedHashMap::new))\n            .values());\n}"
+          }
+        },
+        {
+          "title": "157. Transform nested API responses into a flat response structure.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question157.java",
+            "value": "record FlatLine(long orderId, long customerId, String product, int quantity, double amount) {}\nstatic List<FlatLine> q157(List<Order> orders) {\n    return orders.stream()\n            .flatMap(o -> o.items().stream().map(i -> new FlatLine(\n                    o.id(), o.customerId(), i.product().name(), i.quantity(), i.amount())))\n            .toList();\n}"
+          }
+        },
+        {
+          "title": "158. Extract all product names from a list of customer orders.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question158.java",
+            "value": "static List<String> q158(List<Order> orders) {\n    return orders.stream()\n            .flatMap(o -> o.items().stream())\n            .map(i -> i.product().name())\n            .distinct()\n            .toList();\n}"
+          }
+        },
+        {
+          "title": "159. Find customers who have never placed an order.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question159.java",
+            "value": "static List<Customer> q159(List<Customer> customers, List<Order> orders) {\n    Set<Long> buyers = orders.stream().map(Order::customerId).collect(Collectors.toSet());\n    return customers.stream().filter(c -> !buyers.contains(c.id())).toList();\n}"
+          }
+        },
+        {
+          "title": "160. Find customers who have placed more than five orders.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question160.java",
+            "value": "static List<Customer> q160(List<Customer> customers, List<Order> orders) {\n    Map<Long, Long> counts = orders.stream()\n            .collect(Collectors.groupingBy(Order::customerId, Collectors.counting()));\n    return customers.stream().filter(c -> counts.getOrDefault(c.id(), 0L) > 5).toList();\n}"
+          }
+        },
+        {
+          "title": "161. Calculate the total order amount for each customer.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question161.java",
+            "value": "static Map<Long, Double> q161(List<Order> orders) {\n    return orders.stream()\n            .filter(o -> o.status() != Status.CANCELLED)\n            .collect(Collectors.groupingBy(Order::customerId, Collectors.summingDouble(Order::amount)));\n}"
+          }
+        },
+        {
+          "title": "162. Find the highest-spending customer.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question162.java",
+            "value": "static Optional<Long> q162(List<Order> orders) {\n    return q161(orders).entrySet().stream()\n            .max(Map.Entry.comparingByValue())\n            .map(Map.Entry::getKey);\n}"
+          }
+        },
+        {
+          "title": "163. Find the top five customers based on total spending.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question163.java",
+            "value": "static List<Map.Entry<Long, Double>> q163(List<Order> orders) {\n    return q161(orders).entrySet().stream()\n            .sorted(Map.Entry.<Long, Double>comparingByValue().reversed())\n            .limit(5)\n            .toList();\n}"
+          }
+        },
+        {
+          "title": "164. Group orders by order status.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question164.java",
+            "value": "static Map<Status, List<Order>> q164(List<Order> orders) {\n    return orders.stream().collect(Collectors.groupingBy(Order::status));\n}"
+          }
+        },
+        {
+          "title": "165. Group orders by payment method.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question165.java",
+            "value": "static Map<Payment, List<Order>> q165(List<Order> orders) {\n    return orders.stream().collect(Collectors.groupingBy(Order::payment));\n}"
+          }
+        },
+        {
+          "title": "166. Calculate total revenue from successfully delivered orders.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question166.java",
+            "value": "static double q166(List<Order> orders) {\n    return orders.stream()\n            .filter(o -> o.status() == Status.DELIVERED)\n            .mapToDouble(Order::amount)\n            .sum();\n}"
+          }
+        },
+        {
+          "title": "167. Calculate total revenue for each month.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question167.java",
+            "value": "static Map<YearMonth, Double> q167(List<Order> orders) {\n    return orders.stream()\n            .filter(o -> o.status() == Status.DELIVERED)\n            .collect(Collectors.groupingBy(o -> YearMonth.from(o.date()), TreeMap::new,\n                    Collectors.summingDouble(Order::amount)));\n}"
+          }
+        },
+        {
+          "title": "168. Calculate total revenue for each product category.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question168.java",
+            "value": "static Map<String, Double> q168(List<Order> orders) {\n    return orders.stream()\n            .filter(o -> o.status() == Status.DELIVERED)\n            .flatMap(o -> o.items().stream())\n            .collect(Collectors.groupingBy(i -> i.product().category(),\n                    Collectors.summingDouble(OrderItem::amount)));\n}"
+          }
+        },
+        {
+          "title": "169. Find the most frequently purchased product.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question169.java",
+            "value": "static Optional<Product> q169(List<Order> orders) {\n    // Ranked by total units sold.\n    return q173(orders).entrySet().stream()\n            .max(Map.Entry.comparingByValue())\n            .map(Map.Entry::getKey);\n}"
+          }
+        },
+        {
+          "title": "170. Find products that have never been purchased.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question170.java",
+            "value": "static List<Product> q170(List<Product> products, List<Order> orders) {\n    Set<Long> sold = orders.stream()\n            .filter(o -> o.status() != Status.CANCELLED)\n            .flatMap(o -> o.items().stream())\n            .map(i -> i.product().id())\n            .collect(Collectors.toSet());\n    return products.stream().filter(p -> !sold.contains(p.id())).toList();\n}"
+          }
+        },
+        {
+          "title": "171. Find products that are currently out of stock.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question171.java",
+            "value": "static List<Product> q171(List<Product> products) {\n    return products.stream().filter(p -> p.stock() == 0).toList();\n}"
+          }
+        },
+        {
+          "title": "172. Find products whose inventory is below the minimum threshold.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question172.java",
+            "value": "static List<Product> q172(List<Product> products) {\n    return products.stream().filter(p -> p.stock() < p.minStock()).toList();\n}"
+          }
+        },
+        {
+          "title": "173. Calculate the total quantity sold for each product.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question173.java",
+            "value": "static Map<Product, Integer> q173(List<Order> orders) {\n    return orders.stream()\n            .filter(o -> o.status() != Status.CANCELLED)\n            .flatMap(o -> o.items().stream())\n            .collect(Collectors.groupingBy(OrderItem::product, Collectors.summingInt(OrderItem::quantity)));\n}"
+          }
+        },
+        {
+          "title": "174. Find the average order value for each customer.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question174.java",
+            "value": "static Map<Long, Double> q174(List<Order> orders) {\n    return orders.stream()\n            .filter(o -> o.status() != Status.CANCELLED)\n            .collect(Collectors.groupingBy(Order::customerId, Collectors.averagingDouble(Order::amount)));\n}"
+          }
+        },
+        {
+          "title": "175. Find customers who placed orders within the last 30 days.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question175.java",
+            "value": "static List<Customer> q175(List<Customer> customers, List<Order> orders) {\n    LocalDate today = LocalDate.now();\n    LocalDate from = today.minusDays(30);\n    Set<Long> recent = orders.stream()\n            .filter(o -> !o.date().isBefore(from) && !o.date().isAfter(today))\n            .map(Order::customerId)\n            .collect(Collectors.toSet());\n    return customers.stream().filter(c -> recent.contains(c.id())).toList();\n}"
+          }
+        },
+        {
+          "title": "176. Implement in-memory pagination using Stream API.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question176.java",
+            "value": "static <T> List<T> q176(List<T> items, int page, int size) {\n    if (page < 0 || size < 1) throw new IllegalArgumentException(\"Invalid page or size\");\n    return items.stream().skip((long) page * size).limit(size).toList();\n}"
+          }
+        },
+        {
+          "title": "177. Implement dynamic sorting based on API request parameters.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question177.java",
+            "value": "static List<User> q177(List<User> users, String sortBy, boolean descending) {\n    // An allow-list prevents arbitrary field names from the request.\n    Map<String, Comparator<User>> sorts = Map.of(\n            \"id\", Comparator.comparingLong(User::id),\n            \"name\", Comparator.comparing(User::name),\n            \"email\", Comparator.comparing(User::email));\n    Comparator<User> order = sorts.get(sortBy);\n    if (order == null) throw new IllegalArgumentException(\"Unsupported sort: \" + sortBy);\n    return users.stream().sorted(descending ? order.reversed() : order).toList();\n}"
+          }
+        },
+        {
+          "title": "178. Implement dynamic filtering using multiple predicates.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question178.java",
+            "value": "static <T> List<T> q178(List<T> items, List<Predicate<T>> filters) {\n    Predicate<T> combined = filters.stream().reduce(x -> true, Predicate::and);\n    return items.stream().filter(combined).toList();\n}"
+          }
+        },
+        {
+          "title": "179. Compare existing database records with incoming request records.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question179.java",
+            "value": "record Comparison(List<User> unchanged, List<User> changed) {}\nstatic Comparison q179(List<User> existing, List<User> incoming) {\n    Map<Long, User> byId = existing.stream().collect(Collectors.toMap(User::id, Function.identity()));\n    Map<Boolean, List<User>> parts = incoming.stream()\n            .filter(u -> byId.containsKey(u.id()))\n            .collect(Collectors.partitioningBy(u -> u.equals(byId.get(u.id()))));\n    return new Comparison(parts.get(true), parts.get(false));\n}"
+          }
+        },
+        {
+          "title": "180. Identify records that need to be inserted, updated or deleted by comparing two collections.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question180.java",
+            "value": "record SyncPlan(List<User> insert, List<User> update, List<User> delete) {}\nstatic SyncPlan q180(List<User> existing, List<User> incoming) {\n    Map<Long, User> current = existing.stream().collect(Collectors.toMap(User::id, Function.identity()));\n    Set<Long> incomingIds = incoming.stream().map(User::id).collect(Collectors.toSet());\n    return new SyncPlan(\n            incoming.stream().filter(u -> !current.containsKey(u.id())).toList(),\n            incoming.stream()\n                    .filter(u -> current.containsKey(u.id()) && !u.equals(current.get(u.id())))\n                    .toList(),\n            existing.stream().filter(u -> !incomingIds.contains(u.id())).toList());\n}"
+          }
+        }
+      ]
+    },
+    {
+      "id": "level-6",
+      "title": "Level 6: Hard and Expert (181-200)",
+      "paragraphs": [],
+      "concepts": [
+        {
+          "title": "181. Implement a custom collector to calculate the median of a list.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question181.java",
+            "value": "static Collector<Double, List<Double>, OptionalDouble> q181() {\n    return Collector.of(\n            ArrayList::new,\n            List::add,\n            (a, b) -> { a.addAll(b); return a; },\n            values -> {\n                if (values.isEmpty()) return OptionalDouble.empty();\n                Collections.sort(values);\n                int n = values.size();\n                return OptionalDouble.of((values.get((n - 1) / 2) + values.get(n / 2)) / 2);\n            });\n}"
+          }
+        },
+        {
+          "title": "182. Implement a custom collector to calculate the standard deviation of numbers.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question182.java",
+            "value": "static final class Welford {\n    long count;\n    double mean;\n    double m2;\n\n    void add(double x) {\n        count++;\n        double delta = x - mean;\n        mean += delta / count;\n        m2 += delta * (x - mean);\n    }\n\n    Welford merge(Welford other) {\n        if (other.count == 0) return this;\n        long total = count + other.count;\n        double delta = other.mean - mean;\n        m2 += other.m2 + delta * delta * count * other.count / total;\n        mean += delta * other.count / total;\n        count = total;\n        return this;\n    }\n}\nstatic Collector<Double, Welford, Double> q182() {\n    // Population standard deviation.\n    return Collector.of(Welford::new, Welford::add, Welford::merge,\n            w -> w.count == 0 ? 0.0 : Math.sqrt(w.m2 / w.count));\n}"
+          }
+        },
+        {
+          "title": "183. Implement a custom collector to group employees by multiple attributes.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question183.java",
+            "value": "record GroupKey(String department, String city, String gender) {}\nstatic Collector<Employee, Map<GroupKey, List<Employee>>, Map<GroupKey, List<Employee>>> q183() {\n    return Collector.of(\n            HashMap::new,\n            (map, e) -> map.computeIfAbsent(\n                    new GroupKey(e.department(), e.city(), e.gender()), k -> new ArrayList<>()).add(e),\n            (a, b) -> {\n                b.forEach((key, list) -> a.computeIfAbsent(key, k -> new ArrayList<>()).addAll(list));\n                return a;\n            },\n            Collector.Characteristics.IDENTITY_FINISH);\n}"
+          }
+        },
+        {
+          "title": "184. Calculate minimum, maximum, average, sum and count in a single stream traversal.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question184.java",
+            "value": "static IntSummaryStatistics q184(List<Integer> nums) {\n    return nums.stream().mapToInt(Integer::intValue).summaryStatistics();\n}"
+          }
+        },
+        {
+          "title": "185. Calculate two independent aggregation results using Collectors.teeing().",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question185.java",
+            "value": "record SalaryReport(double total, long highEarners) {}\nstatic SalaryReport q185(List<Employee> emps) {\n    return emps.stream().collect(Collectors.teeing(\n            Collectors.summingDouble(Employee::salary),\n            Collectors.filtering(e -> e.salary() > 100_000, Collectors.counting()),\n            SalaryReport::new));\n}"
+          }
+        },
+        {
+          "title": "186. Find the K most frequently occurring elements in a list.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question186.java",
+            "value": "static List<Integer> q186(List<Integer> nums, int k) {\n    return nums.stream()\n            .collect(Collectors.groupingBy(Function.identity(), LinkedHashMap::new, Collectors.counting()))\n            .entrySet().stream()\n            .sorted(Map.Entry.<Integer, Long>comparingByValue().reversed())\n            .limit(k)\n            .map(Map.Entry::getKey)\n            .toList();\n}"
+          }
+        },
+        {
+          "title": "187. Find all pairs of integers whose sum equals a given target.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question187.java",
+            "value": "static List<List<Integer>> q187(List<Integer> nums, int target) {\n    // Returns each distinct value pair once.\n    Set<Integer> seen = new HashSet<>();\n    return nums.stream()\n            .<List<Integer>>mapMulti((n, sink) -> {\n                int other = target - n;\n                if (seen.contains(other)) sink.accept(List.of(Math.min(n, other), Math.max(n, other)));\n                seen.add(n);\n            })\n            .distinct()\n            .toList();\n}"
+          }
+        },
+        {
+          "title": "188. Find all unique triplets whose sum equals a given target.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question188.java",
+            "value": "static List<List<Integer>> q188(List<Integer> nums, int target) {\n    int[] a = nums.stream().mapToInt(Integer::intValue).sorted().toArray();\n    return IntStream.range(0, a.length)\n            .boxed()\n            .<List<Integer>>mapMulti((i, sink) -> {\n                int left = i + 1;\n                int right = a.length - 1;\n                while (left < right) {\n                    long sum = (long) a[i] + a[left] + a[right];\n                    if (sum == target) sink.accept(List.of(a[i], a[left++], a[right--]));\n                    else if (sum < target) left++;\n                    else right--;\n                }\n            })\n            .distinct()\n            .toList();\n}"
+          }
+        },
+        {
+          "title": "189. Group anagrams from a list of strings.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question189.java",
+            "value": "static Collection<List<String>> q189(List<String> words) {\n    return words.stream()\n            .collect(Collectors.groupingBy(\n                    w -> w.toLowerCase(Locale.ROOT).chars().sorted()\n                            .collect(StringBuilder::new, (sb, c) -> sb.append((char) c), StringBuilder::append)\n                            .toString(),\n                    LinkedHashMap::new,\n                    Collectors.toList()))\n            .values();\n}"
+          }
+        },
+        {
+          "title": "190. Find the intersection of multiple lists.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question190.java",
+            "value": "static Set<Integer> q190(List<List<Integer>> lists) {\n    return lists.stream()\n            .<Set<Integer>>map(LinkedHashSet::new)\n            .reduce((a, b) -> {\n                a.retainAll(b);\n                return a;\n            })\n            .orElseGet(Set::of);\n}"
+          }
+        },
+        {
+          "title": "191. Generate the Fibonacci sequence using Stream.iterate().",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question191.java",
+            "value": "static List<Long> q191(int count) {\n    // A long holds Fibonacci values for up to the first 93 terms.\n    return Stream.iterate(new long[] {0, 1}, f -> new long[] {f[1], f[0] + f[1]})\n            .limit(count)\n            .map(f -> f[0])\n            .toList();\n}"
+          }
+        },
+        {
+          "title": "192. Generate prime numbers using Stream API.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question192.java",
+            "value": "static List<Integer> q192(int count) {\n    return IntStream.iterate(2, n -> n + 1)\n            .filter(n -> IntStream.rangeClosed(2, (int) Math.sqrt(n)).noneMatch(d -> n % d == 0))\n            .limit(count)\n            .boxed()\n            .toList();\n}"
+          }
+        },
+        {
+          "title": "193. Calculate the factorial of a number using reduce().",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question193.java",
+            "value": "static java.math.BigInteger q193(int n) {\n    if (n < 0) throw new IllegalArgumentException(\"n must not be negative\");\n    return IntStream.rangeClosed(2, n)\n            .mapToObj(java.math.BigInteger::valueOf)\n            .reduce(java.math.BigInteger.ONE, java.math.BigInteger::multiply);\n}"
+          }
+        },
+        {
+          "title": "194. Find missing numbers from an unsorted sequence.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question194.java",
+            "value": "static List<Integer> q194(List<Integer> nums) {\n    if (nums.isEmpty()) return List.of();\n    Set<Integer> present = new HashSet<>(nums);\n    IntSummaryStatistics range = nums.stream().mapToInt(Integer::intValue).summaryStatistics();\n    return IntStream.rangeClosed(range.getMin(), range.getMax())\n            .filter(n -> !present.contains(n))\n            .boxed()\n            .toList();\n}"
+          }
+        },
+        {
+          "title": "195. Find the longest consecutive sequence in an integer list.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question195.java",
+            "value": "static List<Integer> q195(List<Integer> nums) {\n    Set<Integer> set = new HashSet<>(nums);\n    // Only values without a predecessor can start a sequence, giving O(n) expected time.\n    return set.stream()\n            .filter(n -> !set.contains(n - 1))\n            .map(start -> IntStream.iterate(start, set::contains, n -> n + 1).boxed().toList())\n            .max(Comparator.comparingInt(List::size))\n            .orElseGet(List::of);\n}"
+          }
+        },
+        {
+          "title": "196. Flatten a deeply nested organization hierarchy containing departments, teams and employees.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question196.java",
+            "value": "record OrgUnit(String name, List<OrgUnit> children, List<Employee> members) {}\nstatic Stream<Employee> q196(OrgUnit unit) {\n    return Stream.concat(\n            unit.members().stream(),\n            unit.children().stream().flatMap(child -> q196(child)));\n}"
+          }
+        },
+        {
+          "title": "197. Implement a custom Spliterator to process a large collection in parallel.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question197.java",
+            "value": "static final class RangeSpliterator<T> implements Spliterator<T> {\n    private static final int THRESHOLD = 1_000;\n    private final List<T> list;\n    private int index;\n    private final int end;\n\n    RangeSpliterator(List<T> list, int start, int end) {\n        this.list = list;\n        this.index = start;\n        this.end = end;\n    }\n\n    @Override\n    public boolean tryAdvance(Consumer<? super T> action) {\n        if (index >= end) return false;\n        action.accept(list.get(index++));\n        return true;\n    }\n\n    @Override\n    public Spliterator<T> trySplit() {\n        int remaining = end - index;\n        if (remaining < THRESHOLD) return null;\n        int start = index;\n        index = start + remaining / 2;\n        return new RangeSpliterator<>(list, start, index);\n    }\n\n    @Override\n    public long estimateSize() {\n        return end - index;\n    }\n\n    @Override\n    public int characteristics() {\n        return ORDERED | SIZED | SUBSIZED;\n    }\n}\nstatic <T> Stream<T> q197(List<T> randomAccessList) {\n    return StreamSupport.stream(\n            new RangeSpliterator<>(randomAccessList, 0, randomAccessList.size()), true);\n}"
+          }
+        },
+        {
+          "title": "198. Process a large CSV file using streams without loading the entire file into memory.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question198.java",
+            "value": "static Map<String, Double> q198(Path csv) throws IOException {\n    // Format: id,category,amount with a header row and no quoted commas.\n    // Use a CSV library for quoted or multi-line fields.\n    try (Stream<String> lines = Files.lines(csv, StandardCharsets.UTF_8)) {\n        return lines.skip(1)\n                .map(line -> line.split(\",\", -1))\n                .filter(cols -> cols.length == 3)\n                .collect(Collectors.groupingBy(cols -> cols[1].trim(),\n                        Collectors.summingDouble(cols -> Double.parseDouble(cols[2].trim()))));\n    }\n}"
+          }
+        },
+        {
+          "title": "199. Implement a thread-safe parallel stream aggregation for millions of transaction records.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question199.java",
+            "value": "record Transaction(String account, double amount) {}\nstatic Map<String, Double> q199(List<Transaction> transactions) {\n    ForkJoinPool pool = new ForkJoinPool(Runtime.getRuntime().availableProcessors());\n    try {\n        // groupingByConcurrent handles thread safety; no shared mutable state of our own.\n        return pool.submit(() -> transactions.parallelStream()\n                .collect(Collectors.groupingByConcurrent(Transaction::account,\n                        Collectors.summingDouble(Transaction::amount))))\n                .join();\n    } finally {\n        pool.shutdown();\n    }\n}"
+          }
+        },
+        {
+          "title": "200. Build a Spring Boot sales analytics response with monthly revenue, category sales, top products, customer rankings and order statistics.",
+          "paragraphs": [],
+          "example": {
+            "language": "java",
+            "filename": "Question200.java",
+            "value": "record ProductSales(String product, int units) {}\nrecord CustomerRank(String customer, double spent) {}\nrecord SalesAnalytics(Map<YearMonth, Double> monthlyRevenue,\n                      Map<String, Double> categorySales,\n                      List<ProductSales> topProducts,\n                      List<CustomerRank> customerRankings,\n                      Map<Status, Long> ordersByStatus,\n                      DoubleSummaryStatistics deliveredOrderValues) {}\n// In Spring Boot, place this in a @Service and return the record from a @RestController.\nstatic SalesAnalytics q200(List<Order> orders, List<Customer> customers) {\n    List<Order> delivered = orders.stream().filter(o -> o.status() == Status.DELIVERED).toList();\n    Map<Long, String> names = customers.stream()\n            .collect(Collectors.toMap(Customer::id, Customer::name));\n\n    Map<YearMonth, Double> monthly = delivered.stream()\n            .collect(Collectors.groupingBy(o -> YearMonth.from(o.date()), TreeMap::new,\n                    Collectors.summingDouble(Order::amount)));\n\n    Map<String, Double> categories = delivered.stream()\n            .flatMap(o -> o.items().stream())\n            .collect(Collectors.groupingBy(i -> i.product().category(),\n                    Collectors.summingDouble(OrderItem::amount)));\n\n    List<ProductSales> topProducts = delivered.stream()\n            .flatMap(o -> o.items().stream())\n            .collect(Collectors.groupingBy(OrderItem::product, Collectors.summingInt(OrderItem::quantity)))\n            .entrySet().stream()\n            .map(e -> new ProductSales(e.getKey().name(), e.getValue()))\n            .sorted(Comparator.comparingInt(ProductSales::units).reversed())\n            .limit(5)\n            .toList();\n\n    List<CustomerRank> rankings = delivered.stream()\n            .collect(Collectors.groupingBy(Order::customerId, Collectors.summingDouble(Order::amount)))\n            .entrySet().stream()\n            .map(e -> new CustomerRank(names.getOrDefault(e.getKey(), \"Unknown\"), e.getValue()))\n            .sorted(Comparator.comparingDouble(CustomerRank::spent).reversed())\n            .toList();\n\n    Map<Status, Long> byStatus = orders.stream()\n            .collect(Collectors.groupingBy(Order::status, Collectors.counting()));\n\n    return new SalesAnalytics(monthly, categories, topProducts, rankings, byStatus,\n            delivered.stream().mapToDouble(Order::amount).summaryStatistics());\n}"
+          }
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "java.util.stream API (Java 21)",
+      "href": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/stream/package-summary.html"
+    }
+  ]
+}

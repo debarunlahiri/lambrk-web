@@ -1,0 +1,194 @@
+{
+  "slug": "roadmap-44-low-level-design-practice",
+  "title": "Low-Level Design Practice",
+  "category": "System Design",
+  "description": "Design stateful domain objects with explicit invariants, then implement a parking allocator and a bounded LRU cache.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Parking lot, elevator, ATM, and vending machine",
+      "paragraphs": [
+        "A parking lot models vehicle compatibility, slot occupancy, ticket identity, entry/exit, and pricing. Allocate a compatible slot atomically and make ticket closure idempotent. An elevator separates request assignment from cabin movement and door safety; a scheduler should not bypass physical state constraints just to reduce average wait.",
+        "An ATM separates authenticated session state, cash cassette availability, ledger authorization, dispense confirmation, and reconciliation after ambiguous hardware results. A vending machine models selection, funds, dispense, cancellation, and change; compensation must account for a product already dispensed. State transitions should reject illegal operations rather than returning a generic success."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Library, Splitwise, hotels, and cinema booking",
+      "paragraphs": [
+        "A library distinguishes a title from physical copies, active loans, renewals, holds, and overdue rules. Splitwise records immutable expenses, deterministic split rounding, and settlement entries; simplifying debts must preserve each participant’s net balance. Both need durable identities and an audit trail.",
+        "Hotel bookings reserve a date range for an inventory category and define time zones and cancellation rules. Movie bookings hold particular seats with an expiry, then confirm after payment; use an atomic constraint so two customers cannot confirm one seat. A lost payment response requires reconciliation rather than immediately releasing or charging again."
+      ]
+    },
+    {
+      "id": "lesson-3",
+      "title": "Cart, logging, notifications, and scheduling",
+      "paragraphs": [
+        "A cart computes totals from versioned price/tax rules and distinguishes a quote from a final order. A logging framework separates level filtering, formatting, sinks, buffering, and backpressure. A notification system separates templates/preferences, channel adapters, retries, and per-message idempotency.",
+        "A task scheduler separates job definition, due-time selection, claiming, lease expiry, retry state, and completion. A rate limiter chooses a precise policy and atomicity boundary. An LRU cache combines lookup with recency updates, while capacity-by-entry and capacity-by-byte are different contracts."
+      ]
+    },
+    {
+      "id": "lesson-4",
+      "title": "Chess and object responsibility",
+      "paragraphs": [
+        "Chess requires board occupancy, piece-specific candidate moves, king safety, turn order, castling/en-passant rights, promotion, and terminal state. A move that follows a piece’s geometry can still be illegal if it leaves its king in check. Keep move generation separate from full game-state validation, and make undo restore all relevant state rather than just moving a piece back.",
+        "The implementations below are complete local teaching models, not deployed booking infrastructure. They show atomic allocation and eviction invariants that recur across the designs above. A production booking implementation belongs in durable transactional storage, not a synchronized singleton."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "ParkingLotDemo",
+          "description": "Design stateful domain objects with explicit invariants, then implement a parking allocator and a bounded LRU cache.",
+          "files": [
+            {
+              "filename": "ParkingLotDemo.java",
+              "language": "java",
+              "value": "import java.util.LinkedHashMap;\nimport java.util.Map;\nimport java.util.Optional;\nimport java.util.UUID;\n\npublic class ParkingLotDemo {\n    enum Size { SMALL, LARGE }\n    record Vehicle(String plate, Size size) {}\n    record Ticket(UUID id, String plate, String slot) {}\n    static final class ParkingLot {\n        private final Map<String, Size> slots;\n        private final Map<String, Ticket> occupied = new LinkedHashMap<>();\n        private final Map<String, Ticket> byPlate = new LinkedHashMap<>();\n        ParkingLot(Map<String, Size> slots) { this.slots = new LinkedHashMap<>(slots); }\n        synchronized Optional<Ticket> enter(Vehicle vehicle) {\n            if (vehicle.plate() == null || vehicle.plate().isBlank()) throw new IllegalArgumentException();\n            Ticket previous = byPlate.get(vehicle.plate());\n            if (previous != null) return Optional.of(previous);\n            for (var entry : slots.entrySet()) {\n                boolean fits = vehicle.size() == Size.SMALL || entry.getValue() == Size.LARGE;\n                if (fits && !occupied.containsKey(entry.getKey())) {\n                    Ticket ticket = new Ticket(UUID.randomUUID(), vehicle.plate(), entry.getKey());\n                    occupied.put(entry.getKey(), ticket);\n                    byPlate.put(vehicle.plate(), ticket);\n                    return Optional.of(ticket);\n                }\n            }\n            return Optional.empty();\n        }\n        synchronized boolean exit(Ticket ticket) {\n            Ticket active = occupied.get(ticket.slot());\n            if (!ticket.equals(active)) return false;\n            occupied.remove(ticket.slot());\n            byPlate.remove(ticket.plate());\n            return true;\n        }\n    }\n    public static void main(String[] args) {\n        Map<String, Size> spaces = new LinkedHashMap<>();\n        spaces.put(\"S1\", Size.SMALL); spaces.put(\"L1\", Size.LARGE);\n        ParkingLot lot = new ParkingLot(spaces);\n        Ticket car = lot.enter(new Vehicle(\"CAR-1\", Size.LARGE)).orElseThrow();\n        System.out.println(car.slot());\n        System.out.println(lot.enter(new Vehicle(\"CAR-2\", Size.LARGE)).isEmpty());\n        System.out.println(lot.exit(car));\n        System.out.println(lot.exit(car));\n    }\n}\n"
+            },
+            {
+              "filename": "LruCacheDemo.java",
+              "language": "java",
+              "value": "import java.util.LinkedHashMap;\nimport java.util.Map;\nimport java.util.Optional;\n\npublic class LruCacheDemo {\n    static final class LruCache<K, V> {\n        private final int capacity;\n        private final LinkedHashMap<K, V> values = new LinkedHashMap<>(16, 0.75f, true);\n        LruCache(int capacity) {\n            if (capacity < 1) throw new IllegalArgumentException(\"Positive capacity required\");\n            this.capacity = capacity;\n        }\n        synchronized Optional<V> get(K key) { return Optional.ofNullable(values.get(key)); }\n        synchronized void put(K key, V value) {\n            java.util.Objects.requireNonNull(value);\n            values.put(key, value);\n            if (values.size() > capacity) {\n                var iterator = values.entrySet().iterator();\n                iterator.next(); iterator.remove();\n            }\n        }\n        synchronized Map<K, V> snapshot() { return new LinkedHashMap<>(values); }\n    }\n    public static void main(String[] args) {\n        LruCache<String, Integer> cache = new LruCache<>(2);\n        cache.put(\"A\", 1); cache.put(\"B\", 2);\n        cache.get(\"A\");\n        cache.put(\"C\", 3);\n        System.out.println(cache.snapshot());\n        System.out.println(cache.get(\"B\"));\n    }\n}\n"
+            }
+          ],
+          "result": "The large vehicle receives L1, another large vehicle is rejected, and only the first exit changes state. The cache retains A and C after accessing A and inserting C.",
+          "discussion": [
+            "Parking allocation checks compatibility and occupancy under one lock, then updates both indexes together. A forged or stale ticket cannot free a slot held by a different ticket.",
+            "The cache uses access-order LinkedHashMap and protects reads too, because a get mutates recency order. snapshot copies state before exposing it; callers do not iterate the live internal map."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "An in-memory lock does not coordinate multiple replicas or survive restart.",
+        "Do not use floating-point arithmetic for expense splits or payment settlement."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Why must LRU get be coordinated even though it looks like a read?",
+        "Access-order lookup changes linked recency state. Treat it as mutation and use a tested concurrent cache when high throughput matters."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Parking lot system",
+          "paragraphs": [
+            "Model vehicles, spots, tickets, and a pricing policy. The key invariant is that one spot is assigned to at most one active ticket, including under concurrent entry."
+          ]
+        },
+        {
+          "title": "Elevator system",
+          "paragraphs": [
+            "Model cars, doors, requests, and a dispatch strategy as a state machine. Doors must not open while moving, and scheduling should prevent starvation."
+          ]
+        },
+        {
+          "title": "ATM system",
+          "paragraphs": [
+            "Model card session, account service, cash dispenser, and transaction states. Handle failure between debit and dispense through records and reconciliation."
+          ]
+        },
+        {
+          "title": "Vending machine",
+          "paragraphs": [
+            "Use states such as idle, accepting money, and dispensing, with inventory and payment objects. Never dispense without stock or sufficient payment, and refund on cancel."
+          ]
+        },
+        {
+          "title": "Library management system",
+          "paragraphs": [
+            "Separate book titles from physical copies, plus members, loans, and reservations. A copy has at most one active loan."
+          ]
+        },
+        {
+          "title": "Splitwise",
+          "paragraphs": [
+            "Model groups, expenses, split strategies, and balances in minor currency units. Shares must sum to the expense total, with a rule for rounding remainders."
+          ]
+        },
+        {
+          "title": "Hotel booking system",
+          "paragraphs": [
+            "Model hotels, room types, date-range inventory, and reservations. Prevent overbooking with an atomic availability update and expire unpaid holds."
+          ]
+        },
+        {
+          "title": "Movie ticket booking system",
+          "paragraphs": [
+            "Model shows, seats, holds, and bookings. A seat per show must be confirmed once, enforced by a uniqueness constraint and timed holds."
+          ]
+        },
+        {
+          "title": "Online shopping cart",
+          "paragraphs": [
+            "Model cart lines, product references, and pricing. Revalidate price and stock at checkout and capture the agreed price on the order."
+          ]
+        },
+        {
+          "title": "Logging framework",
+          "paragraphs": [
+            "Model loggers, levels, formatters, and appenders. Keep logging thread safe, bound asynchronous buffers, and state the overflow policy."
+          ]
+        },
+        {
+          "title": "Notification system",
+          "paragraphs": [
+            "Model notification requests, channels, templates, and preferences with a sender interface per channel. Add deduplication and limited retries."
+          ]
+        },
+        {
+          "title": "Task scheduler",
+          "paragraphs": [
+            "Model tasks, triggers, a delay queue, and workers. Define cancellation, missed runs, retries, and clean shutdown."
+          ]
+        },
+        {
+          "title": "Rate limiter",
+          "paragraphs": [
+            "Define a limiter interface with a chosen algorithm and an injected clock. Updates per key must be atomic and idle keys removed."
+          ]
+        },
+        {
+          "title": "LRU cache",
+          "paragraphs": [
+            "Combine a hash map with a doubly linked list for constant-time get and put. Decide thread safety and capacity behavior."
+          ]
+        },
+        {
+          "title": "Chess game",
+          "paragraphs": [
+            "Model board, pieces, moves, and game state. Move validation must reject moves leaving the king in check and handle castling, en passant, and promotion."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

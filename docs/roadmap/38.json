@@ -1,0 +1,184 @@
+{
+  "slug": "roadmap-38-rabbitmq-and-messaging-systems",
+  "title": "RabbitMQ and Messaging Systems",
+  "category": "Messaging and Event-Driven Architecture",
+  "description": "Declare RabbitMQ routing and durable queues with bounded poison-message handling, and compare queue and log semantics.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Exchanges and acknowledgments",
+      "paragraphs": [
+        "RabbitMQ producers publish to an exchange, which routes to queues through bindings. Direct exchanges match routing keys, topic exchanges support patterns, fanout broadcasts to bound queues, and headers exchanges inspect headers. Consumers acknowledge completed deliveries; rejecting or negatively acknowledging controls requeue/dead-letter behavior. Durable queues alone do not make every message durably published: publisher confirms and persistent delivery settings also matter.",
+        "Retry must be bounded and observable. Dead-letter exchanges route rejected or expired messages according to broker policy. Consumer concurrency, redelivery, and multiple queues can change ordering; do not assume global FIFO. A crash between a business commit and acknowledgment still requires idempotent handling."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Choose the messaging model",
+      "paragraphs": [
+        "Kafka emphasizes retained partitioned logs and replay; RabbitMQ emphasizes flexible queue routing and delivery. AWS SQS/SNS and Google Cloud Pub/Sub provide managed models with their own ordering, retention, delivery, and acknowledgment contracts. Evaluate the required workflow rather than assuming all brokers implement the same semantics.",
+        "Add spring-boot-starter-amqp. The example declares a direct exchange, durable work queue, dead-letter exchange/queue, a JSON converter, and a listener. Broker endpoints and credentials come from the environment. The handler has no external side effect; add a transactional inbox before connecting it to business writes."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "OrderMessaging",
+          "description": "Declare RabbitMQ routing and durable queues with bounded poison-message handling, and compare queue and log semantics.",
+          "files": [
+            {
+              "filename": "OrderMessaging.java",
+              "language": "java",
+              "value": "package training;\nimport org.springframework.amqp.core.*;\nimport org.springframework.amqp.rabbit.annotation.RabbitListener;\nimport org.springframework.amqp.rabbit.core.RabbitTemplate;\nimport org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.stereotype.Component;\n\n@Configuration\npublic class OrderMessaging {\n    public record OrderCreated(String eventId, String orderId) {}\n    @Bean DirectExchange orders() { return new DirectExchange(\"orders\", true, false); }\n    @Bean DirectExchange failed() { return new DirectExchange(\"orders.failed\", true, false); }\n    @Bean Queue work() { return QueueBuilder.durable(\"orders.work\")\n        .deadLetterExchange(\"orders.failed\").deadLetterRoutingKey(\"failed\").build(); }\n    @Bean Queue dead() { return QueueBuilder.durable(\"orders.dead\").build(); }\n    @Bean Binding workBinding() { return BindingBuilder.bind(work()).to(orders()).with(\"created\"); }\n    @Bean Binding deadBinding() { return BindingBuilder.bind(dead()).to(failed()).with(\"failed\"); }\n    @Bean Jackson2JsonMessageConverter converter() { return new Jackson2JsonMessageConverter(); }\n    @Component public static class Consumer {\n        @RabbitListener(queues = \"orders.work\")\n        public void receive(OrderCreated event) {\n            if (event.eventId() == null || event.orderId() == null) {\n                throw new IllegalArgumentException(\"Missing event identity\");\n            }\n            System.out.println(\"Received order \" + event.orderId());\n        }\n    }\n    @Component public static class Producer {\n        private final RabbitTemplate template;\n        public Producer(RabbitTemplate template) { this.template = template; }\n        public void publish(OrderCreated event) { template.convertAndSend(\"orders\", \"created\", event); }\n    }\n}\n"
+            },
+            {
+              "filename": "application.yml",
+              "language": "yaml",
+              "value": "spring:\n  rabbitmq:\n    addresses: ${RABBIT_ADDRESSES}\n    username: ${RABBIT_USER}\n    password: ${RABBIT_PASSWORD}\n    publisher-confirm-type: correlated\n    publisher-returns: true\n    listener:\n      simple:\n        default-requeue-rejected: false\n"
+            }
+          ],
+          "result": "Valid created events route to orders.work; rejected malformed events can route to orders.dead rather than being requeued forever.",
+          "discussion": [
+            "The declarations show routing separately from delivery. Publisher confirms are enabled, but a production producer must actually observe confirm/return results and persist retry intent.",
+            "The configuration uses full @Configuration proxy semantics, so repeated @Bean method calls refer to managed declarations. The consumer logs a demonstration event rather than claiming durable order processing."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "A dead-letter queue is not useful without ownership, inspection, and replay procedures.",
+        "Never acknowledge a delivery before its required durable effect completes."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Why are publisher confirms different from consumer acknowledgments?",
+        "A confirm concerns broker acceptance of publication. A consumer acknowledgment concerns completion of a delivery. Neither alone proves the entire business workflow finished."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Message queues",
+          "paragraphs": [
+            "A message queue holds work until a consumer processes it, decoupling timing between systems. Bound its growth and monitor depth and message age."
+          ]
+        },
+        {
+          "title": "Producer and consumer",
+          "paragraphs": [
+            "A producer sends messages and a consumer processes them. Publisher confirms tell the producer the broker accepted a message; consumer acknowledgments are separate."
+          ]
+        },
+        {
+          "title": "Exchange",
+          "paragraphs": [
+            "A RabbitMQ exchange receives published messages and routes them to bound queues. Unroutable messages are dropped unless returned or sent to an alternate exchange."
+          ]
+        },
+        {
+          "title": "Routing key",
+          "paragraphs": [
+            "A routing key is a string set by the publisher that exchanges match against bindings. Its meaning depends on the exchange type."
+          ]
+        },
+        {
+          "title": "Direct exchange",
+          "paragraphs": [
+            "A direct exchange delivers to queues whose binding key equals the routing key. It suits routing by a known category."
+          ]
+        },
+        {
+          "title": "Topic exchange",
+          "paragraphs": [
+            "A topic exchange matches dot-separated keys with patterns: * is one word and # is zero or more."
+          ]
+        },
+        {
+          "title": "Fanout exchange",
+          "paragraphs": [
+            "A fanout exchange copies each message to every bound queue and ignores the routing key. It fits broadcast events."
+          ]
+        },
+        {
+          "title": "Headers exchange",
+          "paragraphs": [
+            "A headers exchange routes by message header values, matching all or any as configured. It is useful when one string key is insufficient."
+          ]
+        },
+        {
+          "title": "Message acknowledgment",
+          "paragraphs": [
+            "Acknowledgment tells the broker a delivery was handled. Ack after the effect is durable, and limit unacknowledged deliveries with prefetch."
+          ]
+        },
+        {
+          "title": "Dead Letter Queue",
+          "paragraphs": [
+            "A dead letter queue receives rejected, expired, or overflowed messages through a dead letter exchange. Inspect and replay them deliberately."
+          ]
+        },
+        {
+          "title": "Message durability",
+          "paragraphs": [
+            "Durability needs durable queues, persistent messages, and publisher confirms together. Quorum queues replicate data for higher availability."
+          ]
+        },
+        {
+          "title": "Message retry",
+          "paragraphs": [
+            "Retry should be delayed and limited, since immediate requeue can loop forever. Use delay queues or application backoff and then dead-letter."
+          ]
+        },
+        {
+          "title": "Message ordering",
+          "paragraphs": [
+            "Order is preserved for a queue under simple conditions but changes with multiple consumers and redelivery. Use a single active consumer or partition by key where order matters."
+          ]
+        },
+        {
+          "title": "Kafka vs RabbitMQ",
+          "paragraphs": [
+            "Kafka retains a replayable partitioned log, while RabbitMQ emphasizes flexible routing and per-message delivery. RabbitMQ streams also offer log semantics, so choose by requirements."
+          ]
+        },
+        {
+          "title": "AWS SQS and SNS",
+          "paragraphs": [
+            "SQS is a managed queue and SNS is managed publish-subscribe. SNS can fan out into several SQS queues; standard queues can duplicate and reorder messages."
+          ]
+        },
+        {
+          "title": "Google Cloud Pub/Sub",
+          "paragraphs": [
+            "Google Cloud Pub/Sub is a managed messaging service with topics and subscriptions. Handle acknowledgment deadlines and redelivery, and use ordering keys when needed."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

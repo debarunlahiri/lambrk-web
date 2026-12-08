@@ -1,0 +1,209 @@
+{
+  "slug": "roadmap-45-high-level-design-practice",
+  "title": "High-Level Design Practice",
+  "category": "System Design",
+  "description": "Work through high-level architectures and implement a URL-shortening core with explicit identity, expiry, and validation.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "URL shortener, autocomplete, and API gateway",
+      "paragraphs": [
+        "A URL shortener needs create/resolve contracts, collision handling, abuse controls, expiry, redirect policy, and a cache strategy. Separate link resolution from asynchronous click analytics so analytics failure does not block redirects. Search autocomplete requires prefix retrieval, ranking, language/tokenization rules, privacy boundaries, and bounded response latency; tries and search indexes serve different scales and ranking needs.",
+        "An API gateway handles routing, protocol/policy integration, authentication delegation, request limits, and telemetry. It should not become the only place domain authorization exists. Partition rate-limit state deliberately and propagate trusted identity with an authenticated service boundary."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Messaging, social feeds, video, and monitoring",
+      "paragraphs": [
+        "A WhatsApp-like system separates durable message acceptance, per-conversation ordering, delivery/read receipts, offline synchronization, and end-to-end encryption decisions. An Instagram-like system separates media storage, graph relationships, feed generation, fan-out, ranking, and privacy enforcement; fan-out-on-write and fan-out-on-read trade write amplification against read work.",
+        "YouTube/Netflix-style delivery separates upload ingestion, transcoding jobs, manifests, object storage, CDN delivery, entitlement, and playback telemetry. Real-time monitoring ingests timestamped measurements, handles late events, aggregates bounded windows, and alerts with deduplication and escalation. Distributed logging needs ingestion backpressure, retention, indexing costs, and sensitive-data controls."
+      ]
+    },
+    {
+      "id": "lesson-3",
+      "title": "Commerce, payments, banking, and inventory",
+      "paragraphs": [
+        "An e-commerce design separates catalog, cart, pricing, inventory, checkout, payment, shipment, and returns. Inventory reservations expire or confirm under explicit rules; a distributed cache cannot replace the authoritative stock invariant. Payment gateways need idempotency, provider callbacks, reconciliation, and immutable attempts; a timeout is an unknown outcome, not proof of failure.",
+        "Banking uses a ledger with balanced entries, durable audit, access controls, and reconciliation. Never represent balances only as an asynchronously updated cache. A notification platform handles preference checks, channel routing, delivery attempts, rate limits, and provider feedback. Each consumer needs a replay policy and a business idempotency key."
+      ]
+    },
+    {
+      "id": "lesson-4",
+      "title": "Ride dispatch, food delivery, and distributed scheduling",
+      "paragraphs": [
+        "Uber-like dispatch combines geospatial candidate search, driver availability, assignment leases, location streams, pricing, and trip state. Availability is time-sensitive: a stale location must not imply a driver is ready. Food delivery coordinates restaurant acceptance, inventory/menu state, courier assignment, delivery progress, and cancellation/refund compensation.",
+        "A distributed job scheduler stores job definitions, due-time indexes, leases, worker heartbeats, attempts, and outputs. Reclaimed leases can lead to duplicate execution, so effects need idempotency or fencing. Estimate queue depth, deadline behavior, retry amplification, and recovery from a worker that completes after losing its lease."
+      ]
+    },
+    {
+      "id": "lesson-5",
+      "title": "Capacity and failure reasoning",
+      "paragraphs": [
+        "For each design, start with reads/writes per second, payload sizes, retention, hot-key distribution, availability goals, and acceptable consistency windows. Define the authoritative record, partition key, replication strategy, and failure-recovery path. Draw a request path and an event path separately; then identify where a timeout leaves an ambiguous outcome.",
+        "The shortener below is an executable local core with a deliberately injected clock and bounded URL contract. It does not claim to implement a globally distributed service: durable uniqueness, reserved aliases, cache invalidation, malware checks, analytics, and operational policies are separate deployment concerns."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "UrlShortenerDemo",
+          "description": "Work through high-level architectures and implement a URL-shortening core with explicit identity, expiry, and validation.",
+          "files": [
+            {
+              "filename": "UrlShortenerDemo.java",
+              "language": "java",
+              "value": "import java.net.URI;\nimport java.time.Clock;\nimport java.time.Duration;\nimport java.time.Instant;\nimport java.time.ZoneOffset;\nimport java.util.Map;\nimport java.util.Optional;\nimport java.util.concurrent.ConcurrentHashMap;\nimport java.util.concurrent.atomic.AtomicLong;\n\npublic class UrlShortenerDemo {\n    record Link(String code, URI destination, Instant expiresAt) {}\n    static final class Shortener {\n        private final AtomicLong ids = new AtomicLong(1000);\n        private final Map<String, Link> links = new ConcurrentHashMap<>();\n        private final Clock clock;\n        Shortener(Clock clock) { this.clock = clock; }\n        Link create(String destination, Duration lifetime) {\n            if (destination.length() > 2048) throw new IllegalArgumentException(\"URL too long\");\n            URI uri = URI.create(destination);\n            if (!(\"https\".equals(uri.getScheme()) || \"http\".equals(uri.getScheme()))\n                    || uri.getHost() == null || uri.getUserInfo() != null) {\n                throw new IllegalArgumentException(\"HTTP(S) URL without credentials required\");\n            }\n            if (lifetime.isZero() || lifetime.isNegative() || lifetime.compareTo(Duration.ofDays(365)) > 0) {\n                throw new IllegalArgumentException(\"Lifetime must be positive and at most one year\");\n            }\n            String code = Long.toString(ids.incrementAndGet(), 36);\n            Link link = new Link(code, uri, clock.instant().plus(lifetime));\n            if (links.putIfAbsent(code, link) != null) throw new IllegalStateException(\"Collision\");\n            return link;\n        }\n        Optional<URI> resolve(String code) {\n            Link link = links.get(code);\n            if (link == null) return Optional.empty();\n            if (!clock.instant().isBefore(link.expiresAt())) {\n                links.remove(code, link);\n                return Optional.empty();\n            }\n            return Optional.of(link.destination());\n        }\n    }\n    public static void main(String[] args) {\n        Shortener shortener = new Shortener(Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));\n        Link link = shortener.create(\"https://example.com/docs\", Duration.ofHours(1));\n        System.out.println(link.code());\n        System.out.println(shortener.resolve(link.code()).orElseThrow());\n        System.out.println(shortener.resolve(\"missing\"));\n    }\n}\n"
+            }
+          ],
+          "result": "A new code resolves to https://example.com/docs, while an unknown code returns Optional.empty. IDs are local and predictable, not security tokens.",
+          "discussion": [
+            "The monotonic counter avoids local collision during one process lifetime; it is not a distributed ID allocator and restarts would reuse values without persistence.",
+            "URL validation only defines a redirect representation. If a service later fetches URLs for previews, it needs separate SSRF protections including destination address checks and redirect handling."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not infer global order or secrecy from a base-36 counter.",
+        "A redirect service must consider phishing, malware reports, privacy, and abuse-rate controls."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "How do you scale reads without breaking updates and expiry?",
+        "Use a durable link store as authority, cache with explicit expiry/version behavior, and choose redirect cache headers that match editability requirements. Analytics can be asynchronous and independently rate-limited."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "URL shortener",
+          "paragraphs": [
+            "Design create and redirect paths with unique code generation, a read-heavy cache, and expiry. Keep analytics asynchronous so it cannot slow redirects."
+          ]
+        },
+        {
+          "title": "WhatsApp",
+          "paragraphs": [
+            "A chat system needs persistent connections, per-conversation ordering, delivery receipts, offline storage, and multi-device sync. End-to-end encryption limits server-side processing."
+          ]
+        },
+        {
+          "title": "Instagram",
+          "paragraphs": [
+            "A photo feed needs object storage and CDN for media plus feed generation. Compare fan-out on write with fan-out on read for accounts with many followers."
+          ]
+        },
+        {
+          "title": "YouTube",
+          "paragraphs": [
+            "A video platform needs resumable upload, asynchronous transcoding, adaptive streaming, and CDN delivery. Metadata and view counting scale separately."
+          ]
+        },
+        {
+          "title": "Netflix",
+          "paragraphs": [
+            "Streaming a licensed catalog emphasizes encoding profiles, CDN placement, playback authorization, resume position, and recommendations. Playback should survive recommendation failure."
+          ]
+        },
+        {
+          "title": "Uber",
+          "paragraphs": [
+            "Ride hailing needs location updates, geospatial indexing, matching, and trip state. A driver must not be assigned to two trips."
+          ]
+        },
+        {
+          "title": "Amazon e-commerce",
+          "paragraphs": [
+            "Commerce separates catalog, search, cart, order, inventory, and payment. Use idempotent checkout and a saga for cross-service steps."
+          ]
+        },
+        {
+          "title": "Payment gateway",
+          "paragraphs": [
+            "A payment gateway needs idempotency keys, a durable state machine, provider callbacks, and reconciliation. A timeout means unknown outcome, not failure."
+          ]
+        },
+        {
+          "title": "Banking system",
+          "paragraphs": [
+            "Banking needs an append-only double-entry ledger, atomic transfers, authorization, and audit. Correctness takes priority over availability for postings."
+          ]
+        },
+        {
+          "title": "Inventory management system",
+          "paragraphs": [
+            "Inventory tracks stock, reservations, and movements per location. Prevent overselling with conditional updates and expire reservations."
+          ]
+        },
+        {
+          "title": "Distributed job scheduler",
+          "paragraphs": [
+            "Persist schedules, partition due jobs, claim them with leases, and retry with limits. Expect repeated execution and require idempotent jobs."
+          ]
+        },
+        {
+          "title": "Distributed logging system",
+          "paragraphs": [
+            "Agents ship logs through a durable buffer to indexing and archive storage. Plan backpressure, retention, tenant isolation, and redaction."
+          ]
+        },
+        {
+          "title": "Distributed notification system",
+          "paragraphs": [
+            "Accept requests, apply preferences, queue per channel, and call providers with retry and deduplication. Track status and prioritize urgent messages."
+          ]
+        },
+        {
+          "title": "Search autocomplete",
+          "paragraphs": [
+            "Autocomplete serves ranked prefix matches within tight latency using a trie or search index built offline and updated incrementally."
+          ]
+        },
+        {
+          "title": "Food delivery platform",
+          "paragraphs": [
+            "Food delivery coordinates customers, restaurants, couriers, orders, and payment through a state machine, with location matching and handling of cancellations."
+          ]
+        },
+        {
+          "title": "Real-time monitoring system",
+          "paragraphs": [
+            "Collect metrics, aggregate over time windows, evaluate alerts, and downsample old data. Control label cardinality and monitor the monitor."
+          ]
+        },
+        {
+          "title": "API Gateway",
+          "paragraphs": [
+            "A gateway provides routing, authentication checks, limits, and telemetry across stateless replicas. Roll out configuration safely and keep domain authorization in services."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

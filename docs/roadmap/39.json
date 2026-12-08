@@ -1,0 +1,257 @@
+{
+  "slug": "roadmap-39-java-and-spring-boot-testing",
+  "title": "Java and Spring Boot Testing",
+  "category": "Testing",
+  "description": "Write meaningful unit and HTTP-slice checks, then choose integration, contract, mutation, and performance checks by the failure they can detect.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Testing scope and feedback",
+      "paragraphs": [
+        "A unit check isolates a small behavior; an integration check exercises collaboration such as SQL mappings; an end-to-end check follows a user-facing path across deployed components. JUnit 5 provides execution and parameterized cases. Mockito mocks replace collaborators while spies wrap real behavior; ArgumentCaptor inspects passed values. @Mock and @InjectMocks do not create a Spring context.",
+        "@WebMvcTest focuses MVC infrastructure, @DataJpaTest focuses persistence, and @SpringBootTest creates a broader Boot context. MockMvc exercises servlet MVC without a real network server; WebTestClient suits reactive and supported HTTP test scenarios. Testcontainers supplies real service dependencies; WireMock simulates HTTP contracts. REST Assured tests HTTP APIs, while Cucumber expresses BDD scenarios."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Quality beyond a green suite",
+      "paragraphs": [
+        "TDD uses failing examples to guide design; BDD focuses on observable behavior and shared language. Spring Cloud Contract checks producer/consumer expectations but does not prove every production interaction. JaCoCo measures exercised code, not correctness; mutation testing checks whether altered behavior is detected. JMeter and Gatling measure load behavior against a controlled environment with representative data and explicit safety limits.",
+        "The example uses the scaffold’s test starter and the order API chapter. It verifies a valid create/read path and a rejected quantity instead of asserting private implementation details. These are educational source files only; they have not been run here."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "OrderApiTest",
+          "description": "Write meaningful unit and HTTP-slice checks, then choose integration, contract, mutation, and performance checks by the failure they can detect.",
+          "files": [
+            {
+              "filename": "OrderApiTest.java",
+              "language": "java",
+              "value": "package training;\nimport org.junit.jupiter.api.Test;\nimport org.junit.jupiter.params.ParameterizedTest;\nimport org.junit.jupiter.params.provider.ValueSource;\nimport org.springframework.beans.factory.annotation.Autowired;\nimport org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;\nimport org.springframework.context.annotation.Import;\nimport org.springframework.http.MediaType;\nimport org.springframework.test.web.servlet.MockMvc;\nimport static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;\nimport static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;\n\n@WebMvcTest(OrderApiApplication.Orders.class)\n@Import(OrderApiApplication.Errors.class)\nclass OrderApiTest {\n    @Autowired MockMvc mvc;\n    @Test void createsThenReadsOrder() throws Exception {\n        String location = mvc.perform(post(\"/api/orders\")\n                .contentType(MediaType.APPLICATION_JSON)\n                .content(\"{\\\"sku\\\":\\\"BOOK\\\",\\\"quantity\\\":2}\"))\n            .andExpect(status().isCreated())\n            .andExpect(jsonPath(\"$.sku\").value(\"BOOK\"))\n            .andReturn().getResponse().getHeader(\"Location\");\n        mvc.perform(get(location))\n            .andExpect(status().isOk())\n            .andExpect(jsonPath(\"$.quantity\").value(2));\n    }\n    @ParameterizedTest\n    @ValueSource(ints = {0, -1, -100})\n    void rejectsNonpositiveQuantity(int quantity) throws Exception {\n        mvc.perform(post(\"/api/orders\").contentType(MediaType.APPLICATION_JSON)\n                .content(\"{\\\"sku\\\":\\\"BOOK\\\",\\\"quantity\\\":\" + quantity + \"}\"))\n            .andExpect(status().isBadRequest());\n    }\n    @Test void rejectsMissingOrder() throws Exception {\n        mvc.perform(get(\"/api/orders/999999\"))\n            .andExpect(status().isNotFound())\n            .andExpect(jsonPath(\"$.detail\").value(\"Order not found\"));\n    }\n}\n"
+            }
+          ],
+          "result": "The checks describe creation, read-back, validation, and missing-resource behavior for the standalone order API variant without the security chapter enabled.",
+          "discussion": [
+            "The Location response is followed rather than assuming a generated ID, which avoids order dependence between test cases.",
+            "A database integration variant should verify unique constraints, rollback, optimistic conflicts, and actual query behavior against the chosen database rather than treating an in-memory substitute as identical."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Coverage percentages cannot replace assertions about important behavior.",
+        "Do not disable real authorization merely to make a security-focused check pass."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Which check catches an N+1 regression?",
+        "A representative persistence integration or request-level query-count check. Mocking the repository cannot reveal SQL generated by Hibernate."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Unit testing",
+          "paragraphs": [
+            "Unit tests verify a small piece of behavior in isolation and run quickly. Assert observable outcomes rather than internal call sequences."
+          ]
+        },
+        {
+          "title": "Integration testing",
+          "paragraphs": [
+            "Integration tests verify components together with real infrastructure such as a database. They catch mapping, configuration, and query errors that mocks hide."
+          ]
+        },
+        {
+          "title": "End-to-end testing",
+          "paragraphs": [
+            "End-to-end tests exercise a deployed system through its public interface. Keep a small set for critical journeys because they are slower and more fragile."
+          ]
+        },
+        {
+          "title": "JUnit 5",
+          "paragraphs": [
+            "JUnit 5 combines the Platform, Jupiter programming model, and Vintage engine. Jupiter provides lifecycle annotations, assertions, and extensions."
+          ]
+        },
+        {
+          "title": "Mockito",
+          "paragraphs": [
+            "Mockito creates test doubles to stub responses and verify interactions. Mock boundaries you own and avoid mocking value objects."
+          ]
+        },
+        {
+          "title": "Mock vs Spy",
+          "paragraphs": [
+            "A mock returns defaults unless stubbed, while a spy wraps a real object and calls it unless overridden. Use doReturn when stubbing a spy to avoid invoking the real method."
+          ]
+        },
+        {
+          "title": "ArgumentCaptor",
+          "paragraphs": [
+            "ArgumentCaptor captures values passed to a mock for later assertions. Use it when the argument is built inside the code under test."
+          ]
+        },
+        {
+          "title": "Parameterized tests",
+          "paragraphs": [
+            "Parameterized tests run one method with many inputs from sources such as CSV or methods. Include boundaries and give cases readable names."
+          ]
+        },
+        {
+          "title": "@Mock",
+          "paragraphs": [
+            "@Mock creates a Mockito mock for a test field when the Mockito extension is active. It does not place anything in the Spring context."
+          ]
+        },
+        {
+          "title": "@InjectMocks",
+          "paragraphs": [
+            "@InjectMocks builds the subject and injects mocks into it. Injection can fail silently in some cases, so explicit constructor calls are often clearer."
+          ]
+        },
+        {
+          "title": "@SpringBootTest",
+          "paragraphs": [
+            "@SpringBootTest loads the application context, optionally with a running server. Use it when wiring matters, and reuse contexts to keep the suite fast."
+          ]
+        },
+        {
+          "title": "@WebMvcTest",
+          "paragraphs": [
+            "@WebMvcTest loads the MVC layer for controllers, filters, and serialization. Provide collaborators with @MockitoBean."
+          ]
+        },
+        {
+          "title": "@DataJpaTest",
+          "paragraphs": [
+            "@DataJpaTest loads JPA components and rolls back each test by default. Flush to surface constraint errors and test against the production database engine."
+          ]
+        },
+        {
+          "title": "MockMvc",
+          "paragraphs": [
+            "MockMvc tests Spring MVC requests without a network server. It verifies status, headers, and body through the dispatcher."
+          ]
+        },
+        {
+          "title": "WebTestClient",
+          "paragraphs": [
+            "WebTestClient is a fluent client for testing WebFlux applications or running servers, and it can also drive MockMvc."
+          ]
+        },
+        {
+          "title": "Testcontainers",
+          "paragraphs": [
+            "Testcontainers starts disposable real dependencies in containers. It needs a compatible container runtime and pinned image versions."
+          ]
+        },
+        {
+          "title": "WireMock",
+          "paragraphs": [
+            "WireMock stubs HTTP services and can simulate delays and faults. Keep stubs aligned with the provider's actual contract."
+          ]
+        },
+        {
+          "title": "REST Assured",
+          "paragraphs": [
+            "REST Assured is a Java DSL for calling and asserting HTTP APIs. Use it against a running application for black-box checks."
+          ]
+        },
+        {
+          "title": "Cucumber",
+          "paragraphs": [
+            "Cucumber runs scenarios written in Given-When-Then form against step code. It pays off when non-developers actively read the scenarios."
+          ]
+        },
+        {
+          "title": "Behavior-Driven Development",
+          "paragraphs": [
+            "Behavior-Driven Development agrees on examples of behavior with stakeholders before building. The conversation matters more than the tool."
+          ]
+        },
+        {
+          "title": "Test-Driven Development",
+          "paragraphs": [
+            "Test-Driven Development cycles through a failing test, minimal code, and refactoring. It encourages small testable designs."
+          ]
+        },
+        {
+          "title": "Contract testing",
+          "paragraphs": [
+            "Contract testing checks that providers and consumers agree on requests and responses without a full environment. It complements integration tests."
+          ]
+        },
+        {
+          "title": "Spring Cloud Contract",
+          "paragraphs": [
+            "Spring Cloud Contract generates provider tests and consumer stubs from contract definitions. Publish stubs with versions that consumers can pin."
+          ]
+        },
+        {
+          "title": "Code coverage",
+          "paragraphs": [
+            "Code coverage shows which code ran during tests. It reveals gaps but does not prove that assertions are meaningful."
+          ]
+        },
+        {
+          "title": "JaCoCo",
+          "paragraphs": [
+            "JaCoCo measures Java line and branch coverage through an agent and reports in the build. Set thresholds that guide review rather than reward trivial tests."
+          ]
+        },
+        {
+          "title": "Mutation testing",
+          "paragraphs": [
+            "Mutation testing makes small code changes and checks that tests fail, for example with PIT. Surviving mutants point to weak assertions."
+          ]
+        },
+        {
+          "title": "Performance testing",
+          "paragraphs": [
+            "Performance testing measures behavior under load, stress, spikes, and long duration. Use realistic data and set latency percentile targets."
+          ]
+        },
+        {
+          "title": "JMeter",
+          "paragraphs": [
+            "JMeter builds load tests for HTTP and other protocols with a GUI for design. Run real load in non-GUI mode."
+          ]
+        },
+        {
+          "title": "Gatling",
+          "paragraphs": [
+            "Gatling defines load scenarios as code and reports latency distributions. Choose open or closed injection to match how users arrive."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

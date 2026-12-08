@@ -1,0 +1,199 @@
+{
+  "slug": "roadmap-01-java-fundamentals",
+  "title": "Java Fundamentals",
+  "category": "Core Java",
+  "description": "Build a complete command-line invoice program while learning Java types, control flow, arrays, methods, and value semantics.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/java.svg",
+  "imageAlt": "Java compilation and execution diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "From source to a running program",
+      "paragraphs": [
+        "Java source is compiled by javac into class-file bytecode. The JVM loads and verifies classes, interprets bytecode, and can compile frequently executed paths into native instructions. Platform independence describes the bytecode contract; native libraries, filesystem behavior, character encodings, and supported Java releases can still differ between machines.",
+        "The JDK includes development tools such as javac, jar, javadoc, and diagnostic utilities, together with the runtime. JRE describes the runtime environment, although modern deployments commonly use a full JDK or a custom runtime image. A package establishes a namespace; imports shorten source names and do not copy classes into your application."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Represent values deliberately",
+      "paragraphs": [
+        "Primitive values include integral types, floating-point types, char, and boolean. Reference variables hold references to objects or null. Local variables require definite assignment; instance fields belong to individual objects, while static fields belong to the loaded class. Operators combine expressions, but integer division truncates, overflow can wrap, and == compares object identity for references.",
+        "Widening numeric conversions are often implicit; narrowing conversions require a cast and can discard information. Wrapper classes allow primitive-like values in generic collections. Autoboxing creates or reuses wrapper objects; unboxing null throws NullPointerException. Choose BigDecimal or integer minor units for money rather than treating binary floating point as exact decimal arithmetic."
+      ]
+    },
+    {
+      "id": "lesson-3",
+      "title": "Control flow and method boundaries",
+      "paragraphs": [
+        "Use if or switch to choose a branch, for loops when the iteration structure is known, and while loops when continuation depends on state. break exits a loop; continue advances to its next iteration. A method specifies parameter types and a return type. Varargs provide an array-shaped trailing parameter, so validate empty input and avoid ambiguous overloads.",
+        "An array has fixed length and indexed mutable elements. A multidimensional Java array is an array of arrays and can be ragged. Java always passes argument values: a primitive value is copied, and an object reference value is copied. A method can mutate the referenced array, but reassigning its parameter cannot replace the caller’s variable. Access modifiers constrain use across class, package, and inheritance boundaries."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "InvoiceDemo",
+          "description": "Build a complete command-line invoice program while learning Java types, control flow, arrays, methods, and value semantics.",
+          "files": [
+            {
+              "filename": "InvoiceDemo.java",
+              "language": "java",
+              "value": "import java.math.BigDecimal;\nimport java.math.RoundingMode;\nimport java.util.Arrays;\n\npublic class InvoiceDemo {\n    private static final BigDecimal TAX_RATE = new BigDecimal(\"0.18\");\n\n    record Line(String name, int quantity, BigDecimal unitPrice) {\n        Line {\n            if (name == null || name.isBlank() || quantity < 1) {\n                throw new IllegalArgumentException(\"Invalid invoice line\");\n            }\n            if (unitPrice == null || unitPrice.signum() < 0) {\n                throw new IllegalArgumentException(\"Price must be nonnegative\");\n            }\n        }\n        BigDecimal total() {\n            return unitPrice.multiply(BigDecimal.valueOf(quantity));\n        }\n    }\n\n    static BigDecimal subtotal(Line... lines) {\n        BigDecimal amount = BigDecimal.ZERO;\n        for (Line line : lines) {\n            amount = amount.add(line.total());\n        }\n        return amount;\n    }\n\n    static void demonstrateValuePassing(int[] values) {\n        values[0] = 99;\n        values = new int[] { 0 }; // Rebinding affects only this parameter.\n    }\n\n    public static void main(String[] args) {\n        Line[] lines = {\n            new Line(\"Notebook\", 2, new BigDecimal(\"120.00\")),\n            new Line(\"Pen\", 3, new BigDecimal(\"15.00\"))\n        };\n        BigDecimal net = subtotal(lines);\n        BigDecimal tax = net.multiply(TAX_RATE).setScale(2, RoundingMode.HALF_UP);\n        System.out.println(\"Subtotal: \" + net);\n        System.out.println(\"Tax: \" + tax);\n        System.out.println(\"Total: \" + net.add(tax));\n        int[] values = { 1, 2 };\n        demonstrateValuePassing(values);\n        System.out.println(Arrays.toString(values));\n    }\n}\n"
+            }
+          ],
+          "result": "Subtotal 285.00, tax 51.30, total 336.30, followed by [99, 2]. These results are derived from the source, not an executed program.",
+          "discussion": [
+            "The record validates its construction boundary, so later calculations can rely on a positive quantity and a nonnegative price. Each method returns a value instead of modifying a global total.",
+            "The array demonstration separates mutation from reassignment: both caller and callee initially refer to the same array, but the callee’s replacement array never changes the caller’s reference."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not unbox nullable wrapper values without handling null.",
+        "Do not silently narrow long IDs to int or use double as an exact currency representation."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "A method assigns a new Customer to its parameter. Why does the caller still refer to the original customer?",
+        "The reference value was copied into the parameter. Reassigning that local copy changes neither the caller’s variable nor the original object."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Features of Java",
+          "paragraphs": [
+            "Java combines static typing, object-oriented and functional features, managed memory, and a standardized runtime contract. These reduce some error classes without eliminating resource leaks, races, or platform-specific integration behavior."
+          ]
+        },
+        {
+          "title": "JDK, JRE and JVM",
+          "paragraphs": [
+            "The JDK supplies development tools and runtime components; JRE describes the execution environment; JVM executes bytecode. A modern deployment may use a complete JDK or a deliberately minimized runtime image."
+          ]
+        },
+        {
+          "title": "Java compilation and execution process",
+          "paragraphs": [
+            "javac checks source types and emits bytecode; the JVM loads, verifies, initializes, and executes classes. JIT compilation can optimize hot execution paths without changing Java's observable semantics."
+          ]
+        },
+        {
+          "title": "Platform independence",
+          "paragraphs": [
+            "Compatible JVMs execute the same bytecode contract on different systems. Native dependencies, available APIs, encodings, filesystem rules, and target Java versions still constrain portability."
+          ]
+        },
+        {
+          "title": "Primitive and non-primitive data types",
+          "paragraphs": [
+            "Primitives store scalar values; reference variables identify objects or null. Arrays, strings, and user classes are reference types, so identity and mutation require different reasoning from primitive arithmetic."
+          ]
+        },
+        {
+          "title": "Variables and operators",
+          "paragraphs": [
+            "Variables bind names to typed storage; operators calculate, compare, assign, and combine expressions. Distinguish short-circuit boolean operators from bitwise operations and watch integer overflow and evaluation order."
+          ]
+        },
+        {
+          "title": "Type casting and conversion",
+          "paragraphs": [
+            "Widening conversions often need no explicit cast; narrowing can lose precision or range. A reference cast checks runtime compatibility and can fail even when compilation permits it."
+          ]
+        },
+        {
+          "title": "Conditional statements",
+          "paragraphs": [
+            "if selects based on a boolean expression; switch selects among cases. Modern switch expressions produce a value and require sufficiently exhaustive handling, improving control-flow clarity."
+          ]
+        },
+        {
+          "title": "Loops",
+          "paragraphs": [
+            "for, enhanced for, while, and do-while express different traversal needs. Update the loop invariant deliberately and inspect break/continue paths for skipped cleanup or nontermination."
+          ]
+        },
+        {
+          "title": "Methods",
+          "paragraphs": [
+            "A method groups behavior behind typed parameters and a result contract. Keep business calculations separate from I/O so input validation, side effects, and reusable logic stay understandable."
+          ]
+        },
+        {
+          "title": "Arrays and multidimensional arrays",
+          "paragraphs": [
+            "Arrays have fixed length and runtime element types. Multidimensional arrays are arrays of arrays, so rows may differ in length or be null; validate shape before indexing."
+          ]
+        },
+        {
+          "title": "Pass by value",
+          "paragraphs": [
+            "Java copies argument values, including reference values. Mutating an object through a copied reference affects the shared object; rebinding the parameter does not rebind the caller's variable."
+          ]
+        },
+        {
+          "title": "Static and instance variables",
+          "paragraphs": [
+            "Static fields belong to a loaded class; instance fields belong to objects. Shared mutable static fields introduce process-wide coupling and need explicit concurrent-access and lifecycle rules."
+          ]
+        },
+        {
+          "title": "Access modifiers",
+          "paragraphs": [
+            "public, protected, package access, and private control visibility. Protected access across packages has subclass-specific rules; visibility alone does not enforce domain invariants or thread safety."
+          ]
+        },
+        {
+          "title": "Wrapper classes",
+          "paragraphs": [
+            "Wrapper types represent primitive-like values as objects for collections and nullable APIs. Equality, allocation, and null behavior differ from primitives, so avoid accidental reference comparisons."
+          ]
+        },
+        {
+          "title": "Autoboxing and unboxing",
+          "paragraphs": [
+            "Boxing converts a primitive into a wrapper; unboxing extracts its value. Unboxing null throws, and repeated boxing in large computations can add allocation or indirection overhead."
+          ]
+        },
+        {
+          "title": "Varargs",
+          "paragraphs": [
+            "A trailing variable-arity parameter is represented as an array. It can receive zero elements, an existing array, or explicitly null; validate the contract and avoid ambiguous overloads."
+          ]
+        },
+        {
+          "title": "Packages and imports",
+          "paragraphs": [
+            "Packages establish namespaces and access boundaries; imports shorten referenced type names. Imports do not load every package class or copy dependencies into a compiled artifact."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Java 21 API reference",
+      "href": "https://docs.oracle.com/en/java/javase/21/docs/api/index.html"
+    }
+  ]
+}

@@ -1,0 +1,179 @@
+{
+  "slug": "roadmap-40-build-and-deployment",
+  "title": "Build and Deployment",
+  "category": "DevOps and Cloud",
+  "description": "Create a Maven-based CI workflow that verifies source and publishes a versioned artifact without embedding deployment secrets.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Build graph and repeatability",
+      "paragraphs": [
+        "Maven runs lifecycle phases such as compile, test, package, verify, and deploy; goals attach to phases. Gradle models tasks and dependencies. Transitive dependencies form a graph; dependency management and BOMs choose compatible versions, while exclusions and overrides require explicit reasoning. Multi-module builds share conventions without forcing every module to depend on every other module.",
+        "Git records changes and branching strategies organize integration. Jenkins, GitHub Actions, and GitLab CI execute pipelines; SonarQube provides static-quality analysis, while artifact repositories store versioned outputs. Separate verification, artifact creation, and promotion so the same tested artifact moves between environments."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Configuration and credentials",
+      "paragraphs": [
+        "Environment configuration should vary independently of immutable application artifacts. Secrets belong in a managed runtime/CI secret store with least privilege, short-lived credentials where practical, and auditability. A secret in an environment variable can still leak through logs or diagnostics. Avoid putting production deployment permissions into untrusted pull-request execution.",
+        "The workflow below targets the Maven scaffold, expects the Maven wrapper files to be generated and checked in by the project owner, and uploads the packaged jar for review. It deliberately does not deploy or invent an external artifact repository. Pin action revisions according to the repository’s supply-chain policy before production adoption."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": ".github/workflows/verify",
+          "description": "Create a Maven-based CI workflow that verifies source and publishes a versioned artifact without embedding deployment secrets.",
+          "files": [
+            {
+              "filename": ".github/workflows/verify.yml",
+              "language": "yaml",
+              "value": "name: Verify Java service\non:\n  pull_request:\n  push:\n    branches: [main]\npermissions:\n  contents: read\nconcurrency:\n  group: verify-${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\njobs:\n  verify:\n    runs-on: ubuntu-latest\n    timeout-minutes: 15\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-java@v4\n        with:\n          distribution: temurin\n          java-version: '21'\n          cache: maven\n      - name: Verify and package\n        run: ./mvnw --batch-mode --no-transfer-progress verify\n      - name: Upload executable jar\n        uses: actions/upload-artifact@v4\n        with:\n          name: service-${{ github.sha }}\n          path: target/*.jar\n          if-no-files-found: error\n          retention-days: 7\n"
+            }
+          ],
+          "result": "When adopted in a Java repository with a Maven wrapper, CI verifies the project and retains a commit-labelled jar. This workflow is displayed as documentation, not installed or executed.",
+          "discussion": [
+            "Read-only repository permissions are sufficient for checkout and verification. Production deployment should be a separate, protected job with an explicit target and credential boundary.",
+            "Caching dependency downloads speeds repeat execution but does not prove reproducibility. Use version constraints, dependency review, wrapper verification, and controlled artifact promotion."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not expose deployment credentials to untrusted fork pull requests.",
+        "A mutable latest tag does not identify the artifact that passed verification."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Why build once and promote rather than rebuilding in every environment?",
+        "Rebuilding can resolve different dependencies or embed different inputs. Promoting the same digest ties verification evidence to the deployed artifact."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Maven",
+          "paragraphs": [
+            "Maven builds Java projects from a declarative POM using plugins bound to lifecycle phases. Commit the wrapper and pin plugin versions for repeatable builds."
+          ]
+        },
+        {
+          "title": "Gradle",
+          "paragraphs": [
+            "Gradle builds a task graph from Kotlin or Groovy scripts with incremental execution and caching. Use the wrapper and declare task inputs and outputs."
+          ]
+        },
+        {
+          "title": "Maven lifecycle",
+          "paragraphs": [
+            "Maven's default lifecycle includes validate, compile, test, package, verify, install, and deploy. Running a phase runs all earlier ones."
+          ]
+        },
+        {
+          "title": "Dependency management",
+          "paragraphs": [
+            "Dependency management controls versions in one place. In Maven, dependencyManagement sets versions without adding the dependency."
+          ]
+        },
+        {
+          "title": "Transitive dependencies",
+          "paragraphs": [
+            "Transitive dependencies arrive through direct ones. Inspect the dependency tree to resolve conflicts; Maven picks the nearest declaration."
+          ]
+        },
+        {
+          "title": "Maven BOM",
+          "paragraphs": [
+            "A BOM is an imported POM that aligns versions of related libraries. Spring Boot publishes one for its supported dependencies."
+          ]
+        },
+        {
+          "title": "Multi-module projects",
+          "paragraphs": [
+            "Multi-module projects build related modules with shared configuration. Keep dependencies acyclic and modules meaningful."
+          ]
+        },
+        {
+          "title": "Git",
+          "paragraphs": [
+            "Git is a distributed version control system recording snapshots as commits. Make focused commits and avoid rewriting history others use."
+          ]
+        },
+        {
+          "title": "Git branching strategies",
+          "paragraphs": [
+            "Branching strategies include trunk-based development, GitHub Flow, and Git Flow. Short-lived branches reduce merge pain."
+          ]
+        },
+        {
+          "title": "Jenkins",
+          "paragraphs": [
+            "Jenkins is a self-hosted automation server with pipelines as code. Maintain plugins and isolate build agents."
+          ]
+        },
+        {
+          "title": "GitHub Actions",
+          "paragraphs": [
+            "GitHub Actions runs workflows on repository events. Pin third-party actions, limit token permissions, and be careful with untrusted pull requests."
+          ]
+        },
+        {
+          "title": "GitLab CI/CD",
+          "paragraphs": [
+            "GitLab CI/CD defines stages and jobs in .gitlab-ci.yml executed by runners. Use protected variables and branches for deployment."
+          ]
+        },
+        {
+          "title": "SonarQube",
+          "paragraphs": [
+            "SonarQube analyzes code for bugs, vulnerabilities, and maintainability and can apply quality gates. Focus gates on new code."
+          ]
+        },
+        {
+          "title": "Artifact repositories",
+          "paragraphs": [
+            "Artifact repositories such as Nexus or Artifactory store versioned build outputs and proxy dependencies. Do not overwrite released versions."
+          ]
+        },
+        {
+          "title": "Environment configuration",
+          "paragraphs": [
+            "Environment configuration keeps differences outside the artifact. Build once and promote the same artifact with environment-specific settings."
+          ]
+        },
+        {
+          "title": "Secrets management",
+          "paragraphs": [
+            "Secrets management stores credentials in a dedicated service with access control, rotation, and audit. Never commit them or print them in build logs."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

@@ -1,0 +1,215 @@
+{
+  "slug": "roadmap-09-java-multithreading",
+  "title": "Java Multithreading",
+  "category": "Core Java",
+  "description": "Coordinate producers and consumers with bounded queues, synchronized state, and interruption-aware shutdown.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/java.svg",
+  "imageAlt": "Java compilation and execution diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Threads and shared state",
+      "paragraphs": [
+        "A process owns an address space; threads share that process’s heap and have their own execution stacks. Thread states describe lifecycle conditions such as runnable, waiting, timed waiting, and blocked, not precise OS scheduling. Runnable has no result; Callable can return a result and throw checked exceptions. Priorities are scheduling hints, and daemon threads do not keep the JVM alive.",
+        "A race occurs when correctness depends on uncontrolled interleaving. synchronized protects critical sections using an object monitor; synchronized instance methods lock this, while static ones lock the Class object. volatile provides visibility and ordering for a variable but does not make increment or check-then-act operations atomic."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Waiting and cancellation",
+      "paragraphs": [
+        "wait releases the monitor and must be used in a condition loop; notify or notifyAll only signal that the condition might have changed. Prefer BlockingQueue for producer-consumer handoff. Interruption is a cooperative cancellation signal: propagate InterruptedException or restore the flag when a boundary cannot throw it. Deadlock is cyclic waiting, livelock is repeated activity without progress, and starvation is failure to obtain enough execution or resources.",
+        "ThreadLocal stores a value per thread; remove request context in finally on reusable pool threads. Do not assume it automatically follows asynchronous work or safely transfers authentication information."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "ProducerConsumerDemo",
+          "description": "Coordinate producers and consumers with bounded queues, synchronized state, and interruption-aware shutdown.",
+          "files": [
+            {
+              "filename": "ProducerConsumerDemo.java",
+              "language": "java",
+              "value": "import java.util.concurrent.ArrayBlockingQueue;\nimport java.util.concurrent.BlockingQueue;\n\npublic class ProducerConsumerDemo {\n    record Job(int id, int units) {}\n    private static final Job STOP = new Job(-1, 0);\n    static final class Totals {\n        private int units;\n        synchronized void add(int value) { units += value; }\n        synchronized int units() { return units; }\n    }\n    public static void main(String[] args) throws InterruptedException {\n        BlockingQueue<Job> queue = new ArrayBlockingQueue<>(4);\n        Totals totals = new Totals();\n        Thread consumer = new Thread(() -> {\n            try {\n                while (true) {\n                    Job job = queue.take();\n                    if (job == STOP) break;\n                    totals.add(job.units());\n                }\n            } catch (InterruptedException interrupted) {\n                Thread.currentThread().interrupt();\n            }\n        }, \"inventory-consumer\");\n        consumer.start();\n        try {\n            for (int id = 1; id <= 10; id++) {\n                queue.put(new Job(id, id));\n            }\n            queue.put(STOP);\n            consumer.join();\n            System.out.println(\"Processed units: \" + totals.units());\n        } finally {\n            consumer.interrupt();\n            consumer.join();\n        }\n    }\n}\n"
+            }
+          ],
+          "result": "All ten jobs are consumed before the stop marker, producing Processed units: 55 under normal completion.",
+          "discussion": [
+            "The bounded queue applies backpressure by blocking the producer when capacity is exhausted. The sentinel comes after accepted jobs in FIFO order.",
+            "The finally block ensures cancellation and joining if the producer is interrupted. A multi-consumer variant needs an explicit termination protocol for every consumer."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Never wait while holding unrelated locks needed by the producer.",
+        "A daemon consumer can be terminated before queued business work is durably completed."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Why does changing a counter to volatile not prevent lost increments?",
+        "Increment reads, calculates, and writes. Visibility of each access does not make that sequence indivisible; use a lock or atomic operation."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Process vs Thread",
+          "paragraphs": [
+            "A process owns resources and an address space; threads share process memory while maintaining execution state. Shared access requires explicit synchronization and ownership policies."
+          ]
+        },
+        {
+          "title": "Thread lifecycle",
+          "paragraphs": [
+            "Java thread states describe new, runnable, blocked, waiting, timed waiting, and terminated conditions. They are diagnostic categories rather than a complete record of OS scheduling."
+          ]
+        },
+        {
+          "title": "Thread class",
+          "paragraphs": [
+            "Thread represents a Java thread and exposes start, join, interruption, and state inspection. Calling run directly is an ordinary method call, not a new concurrent execution."
+          ]
+        },
+        {
+          "title": "Runnable interface",
+          "paragraphs": [
+            "Runnable defines work without a result or checked exception in its signature. Use an executor to separate the task definition from thread lifecycle policy."
+          ]
+        },
+        {
+          "title": "Callable interface",
+          "paragraphs": [
+            "Callable returns a value and can throw checked exceptions. Submitting it yields a Future through which callers can observe completion, failure, or cancellation."
+          ]
+        },
+        {
+          "title": "Thread priorities",
+          "paragraphs": [
+            "Priorities are scheduler hints with platform-dependent effects. Do not use them to establish correctness, ordering, fairness, or a guarantee that a critical task runs first."
+          ]
+        },
+        {
+          "title": "Daemon threads",
+          "paragraphs": [
+            "Daemon threads do not keep the JVM alive after non-daemon work ends. Important delivery or cleanup cannot rely on a daemon eventually completing during shutdown."
+          ]
+        },
+        {
+          "title": "Context switching",
+          "paragraphs": [
+            "Context switching changes which execution context runs and can incur scheduling/cache costs. More platform threads than useful parallelism can reduce throughput rather than improve it."
+          ]
+        },
+        {
+          "title": "Race conditions",
+          "paragraphs": [
+            "A race makes the outcome depend on uncontrolled interleavings. Even individually thread-safe reads and writes can form an unsafe compound check-then-act sequence."
+          ]
+        },
+        {
+          "title": "Critical sections",
+          "paragraphs": [
+            "A critical section accesses a shared invariant that must remain indivisible relative to competitors. Define the whole invariant before deciding which statements need protection."
+          ]
+        },
+        {
+          "title": "Synchronization",
+          "paragraphs": [
+            "Synchronization coordinates mutual exclusion and memory ordering. Correctness requires every relevant access to obey the same policy, not merely placing a lock around one write."
+          ]
+        },
+        {
+          "title": "Synchronized methods and blocks",
+          "paragraphs": [
+            "A synchronized instance method locks its receiver; a synchronized block locks its specified monitor. Use the same monitor consistently and avoid public locks that unrelated callers can acquire."
+          ]
+        },
+        {
+          "title": "Object-level and class-level locks",
+          "paragraphs": [
+            "Object locks coordinate one instance; static synchronized methods lock the declaring Class object. Mixing them does not protect one shared invariant unless the design deliberately coordinates both."
+          ]
+        },
+        {
+          "title": "volatile keyword",
+          "paragraphs": [
+            "volatile establishes visibility/ordering for accesses to one variable. It does not atomically perform increment or protect invariants spanning several fields."
+          ]
+        },
+        {
+          "title": "wait(), notify() and notifyAll()",
+          "paragraphs": [
+            "wait releases the owned monitor and waits; notifications signal possible condition change. Always recheck the condition in a loop because another thread or spurious wakeup can invalidate assumptions."
+          ]
+        },
+        {
+          "title": "Thread interruption",
+          "paragraphs": [
+            "Interruption requests cooperative cancellation. Blocking APIs may throw InterruptedException and clear the flag; propagate it or restore the flag when translating at a boundary."
+          ]
+        },
+        {
+          "title": "Deadlock",
+          "paragraphs": [
+            "Deadlock is a cycle of waiting dependencies. Consistent lock ordering, reduced lock nesting, and diagnostic thread dumps help prevent and investigate it."
+          ]
+        },
+        {
+          "title": "Livelock",
+          "paragraphs": [
+            "Livelock occurs when threads actively react yet never make useful progress. Backoff, randomized contention policies, or simpler ownership can break repeated symmetric reactions."
+          ]
+        },
+        {
+          "title": "Starvation",
+          "paragraphs": [
+            "Starvation means a participant repeatedly fails to obtain execution or a resource. Lock fairness, task scheduling, and unbounded high-priority work can contribute."
+          ]
+        },
+        {
+          "title": "Thread safety",
+          "paragraphs": [
+            "Thread safety means documented operations preserve their invariants under permitted concurrent use. Immutability, confinement, locks, atomics, and concurrent structures provide different routes to that guarantee."
+          ]
+        },
+        {
+          "title": "Producer-consumer problem",
+          "paragraphs": [
+            "Producers submit work while consumers process it. A bounded queue defines backpressure; termination, poison messages, consumer failure, and duplicate processing require explicit protocols."
+          ]
+        },
+        {
+          "title": "ThreadLocal",
+          "paragraphs": [
+            "ThreadLocal associates values with threads, not automatically with logical requests. Remove values on pooled threads and use explicit context propagation across asynchronous boundaries."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Java 21 API reference",
+      "href": "https://docs.oracle.com/en/java/javase/21/docs/api/index.html"
+    }
+  ]
+}

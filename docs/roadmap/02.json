@@ -1,0 +1,234 @@
+{
+  "slug": "roadmap-02-object-oriented-programming-oop",
+  "title": "Object-Oriented Programming (OOP)",
+  "category": "Core Java",
+  "description": "Model a checkout with interfaces, composition, immutable values, and explicit equality rather than an inheritance-heavy object model.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/java.svg",
+  "imageAlt": "Java compilation and execution diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Objects, contracts, and dispatch",
+      "paragraphs": [
+        "A class defines state and behavior; a constructor establishes a valid initial state. Constructor chaining uses this(...) or super(...) to delegate initialization. Encapsulation keeps representation private, while abstraction exposes the operations callers need. Overloading chooses a signature from compile-time types; overriding selects an instance implementation through runtime dispatch. Static methods are hidden rather than dynamically overridden.",
+        "An interface describes a capability, can provide default behavior, and may contain static helpers. Abstract classes combine shared implementation with abstract operations. A covariant override may narrow the return type. this refers to the current instance; super accesses the superclass implementation or constructor. Favor small interfaces so callers depend on behavior rather than a concrete dependency."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Ownership, immutability, and equality",
+      "paragraphs": [
+        "Association means objects collaborate; aggregation describes a whole containing independently owned parts; composition describes stronger lifecycle ownership. A static nested class has no implicit outer instance, while an inner class does. Anonymous classes are useful for a one-off implementation but can accidentally capture state.",
+        "Immutable objects validate construction, prevent mutation, and defensively copy mutable inputs and outputs. A shallow copy still shares referenced objects; a deep copy duplicates the mutable object graph you own. Explicit copy constructors are usually clearer than Cloneable. Object provides identity-based equals and hashCode by default; overriding value equality requires equal values to have equal hashes. Never mutate hash-participating fields while a key is inside a map."
+      ]
+    },
+    {
+      "id": "lesson-3",
+      "title": "Design for change",
+      "paragraphs": [
+        "SOLID asks you to isolate reasons to change, extend through stable contracts, preserve substitutability, keep interfaces focused, and depend on abstractions at meaningful boundaries. These principles are tools for reasoning rather than a demand for one interface per class. The checkout below composes a payment strategy and immutable order values; adding a second provider does not change its amount calculation."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "CheckoutDemo",
+          "description": "Model a checkout with interfaces, composition, immutable values, and explicit equality rather than an inheritance-heavy object model.",
+          "files": [
+            {
+              "filename": "CheckoutDemo.java",
+              "language": "java",
+              "value": "import java.math.BigDecimal;\nimport java.util.List;\nimport java.util.Objects;\n\npublic class CheckoutDemo {\n    record Item(String sku, BigDecimal price) {\n        Item {\n            Objects.requireNonNull(sku);\n            Objects.requireNonNull(price);\n            if (price.signum() < 0) throw new IllegalArgumentException(\"Negative price\");\n        }\n    }\n\n    static final class Order {\n        private final List<Item> items;\n        Order(List<Item> items) {\n            if (items.isEmpty()) throw new IllegalArgumentException(\"Empty order\");\n            this.items = List.copyOf(items);\n        }\n        BigDecimal total() {\n            return items.stream().map(Item::price)\n                .reduce(BigDecimal.ZERO, BigDecimal::add);\n        }\n        List<Item> items() { return items; }\n    }\n\n    interface PaymentGateway {\n        String charge(String orderId, BigDecimal amount);\n        default boolean supports(BigDecimal amount) { return amount.signum() > 0; }\n    }\n\n    static final class RecordingGateway implements PaymentGateway {\n        @Override\n        public String charge(String orderId, BigDecimal amount) {\n            if (!supports(amount)) throw new IllegalArgumentException(\"Invalid charge\");\n            return \"receipt:\" + orderId + \":\" + amount;\n        }\n    }\n\n    static final class Checkout {\n        private final PaymentGateway gateway;\n        Checkout(PaymentGateway gateway) {\n            this.gateway = Objects.requireNonNull(gateway);\n        }\n        String pay(String id, Order order) {\n            return gateway.charge(id, order.total());\n        }\n    }\n\n    public static void main(String[] args) {\n        Order order = new Order(List.of(new Item(\"BOOK\", new BigDecimal(\"499.00\"))));\n        System.out.println(new Checkout(new RecordingGateway()).pay(\"order-1\", order));\n        System.out.println(new Item(\"A\", BigDecimal.ONE).equals(new Item(\"A\", BigDecimal.ONE)));\n    }\n}\n"
+            }
+          ],
+          "result": "The checkout produces receipt:order-1:499.00 and the two equal record values compare true.",
+          "discussion": [
+            "List.copyOf prevents changes through the supplied list and through the exposed accessor. Its elements are safe here because Item contains immutable String and BigDecimal values.",
+            "RecordingGateway is a local demonstration, not a payment integration. A real gateway needs authentication, timeouts, idempotency, reconciliation, and durable payment state."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "A record is only shallowly immutable when it contains mutable components.",
+        "BigDecimal.equals considers scale; normalize values or define the intended domain equality."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "How would you add a second payment provider without branching throughout Checkout?",
+        "Implement the PaymentGateway contract and select it at composition time. Keep provider-specific retries and request mapping outside the order total calculation."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Classes and objects",
+          "paragraphs": [
+            "A class defines a type's representation and operations; an object is one runtime instance. Keep each object's state valid through its public operations rather than exposing arbitrary writable fields."
+          ]
+        },
+        {
+          "title": "Constructors",
+          "paragraphs": [
+            "Constructors establish invariants before an instance is used. Validate required values and avoid calling overridable methods during construction because subclass state may not yet be initialized."
+          ]
+        },
+        {
+          "title": "Constructor chaining",
+          "paragraphs": [
+            "this(...) delegates to another constructor in the same class; super(...) delegates to the parent. Delegation must obey constructor-order rules and should centralize invariant checks rather than duplicate them."
+          ]
+        },
+        {
+          "title": "Encapsulation",
+          "paragraphs": [
+            "Encapsulation protects representation behind meaningful operations. Private fields with unrestricted setters may still expose an invalid state machine; design operations around domain transitions instead."
+          ]
+        },
+        {
+          "title": "Inheritance",
+          "paragraphs": [
+            "Inheritance models a subtype relationship and reuses behavior, but also inherits contracts and coupling. A subclass must remain substitutable for its parent, including failure and invariant expectations."
+          ]
+        },
+        {
+          "title": "Abstraction",
+          "paragraphs": [
+            "Abstraction exposes a useful capability while hiding implementation choices. Select boundaries based on actual variation or ownership, not on a rule that every class needs an interface."
+          ]
+        },
+        {
+          "title": "Polymorphism",
+          "paragraphs": [
+            "Polymorphism lets one contract dispatch to different implementations. Interface-based checkout code can use another gateway without embedding provider-specific branches into business calculations."
+          ]
+        },
+        {
+          "title": "Method overloading",
+          "paragraphs": [
+            "Overloading declares methods with different parameter lists. Resolution uses compile-time types, conversions, and specificity; it is not selected dynamically from the runtime type of each argument."
+          ]
+        },
+        {
+          "title": "Method overriding",
+          "paragraphs": [
+            "Overriding replaces inherited instance behavior with a compatible implementation. Use @Override for source checking and preserve the parent's behavioral contract, not only its method signature."
+          ]
+        },
+        {
+          "title": "Abstract classes",
+          "paragraphs": [
+            "An abstract class cannot be directly instantiated and can combine shared state, implemented methods, and abstract methods. It commits subclasses to one class hierarchy, so use it for genuine shared identity."
+          ]
+        },
+        {
+          "title": "Interfaces",
+          "paragraphs": [
+            "An interface describes capabilities with multiple possible implementations. It supports multiple interface inheritance without requiring shared instance storage or a particular superclass implementation."
+          ]
+        },
+        {
+          "title": "Default and static interface methods",
+          "paragraphs": [
+            "Default methods supply inherited interface behavior; static interface methods belong to the interface. Conflicting defaults require explicit resolution, and defaults should not hide surprising mutable dependencies."
+          ]
+        },
+        {
+          "title": "Association, aggregation and composition",
+          "paragraphs": [
+            "Association is collaboration, aggregation groups independently owned parts, and composition implies stronger ownership. State who may mutate or outlive a contained object rather than relying only on diagram labels."
+          ]
+        },
+        {
+          "title": "this and super",
+          "paragraphs": [
+            "this refers to the current instance; super selects parent construction or implementation. Neither is an independent second object, and static code has no implicit current instance."
+          ]
+        },
+        {
+          "title": "Static and dynamic binding",
+          "paragraphs": [
+            "Static binding resolves operations such as overload selection at compile time; dynamic dispatch selects overridden instance behavior at runtime. Static methods and fields do not participate like overridden instance methods."
+          ]
+        },
+        {
+          "title": "Inner and nested classes",
+          "paragraphs": [
+            "A static nested class does not capture an enclosing instance; an inner class does. An implicit outer reference can extend lifetime and should be considered in caches and listeners."
+          ]
+        },
+        {
+          "title": "Anonymous classes",
+          "paragraphs": [
+            "An anonymous class defines a one-off subclass or interface implementation. It can capture surrounding values and has its own this, unlike a lambda's lexical this behavior."
+          ]
+        },
+        {
+          "title": "Immutable classes",
+          "paragraphs": [
+            "Immutable classes validate once, expose no mutators, and protect mutable referenced components through ownership or defensive copies. Immutability simplifies sharing but does not make referenced external resources permanent."
+          ]
+        },
+        {
+          "title": "Object cloning",
+          "paragraphs": [
+            "Object.clone is a low-level copying mechanism with awkward Cloneable conventions and default shallow behavior. Prefer explicit copy constructors or factories that document ownership and validation."
+          ]
+        },
+        {
+          "title": "Shallow copy and deep copy",
+          "paragraphs": [
+            "A shallow copy duplicates the outer container while retaining nested references. A deep copy duplicates the mutable graph you intend to own; cycles and shared identities complicate generic copying."
+          ]
+        },
+        {
+          "title": "Covariant return types",
+          "paragraphs": [
+            "An override can return a subtype of the parent's reference return type. This narrows the result contract without changing the parameter signature or permitting arbitrary incompatible return values."
+          ]
+        },
+        {
+          "title": "Object class methods",
+          "paragraphs": [
+            "Object supplies equals, hashCode, toString, getClass, monitor operations, and cloning-related behavior. Override value operations deliberately; a helpful toString should still avoid secrets and recursive object graphs."
+          ]
+        },
+        {
+          "title": "equals() and hashCode() contract",
+          "paragraphs": [
+            "Equality must be reflexive, symmetric, transitive, consistent, and false for null. Equal values require equal hashes; hash collisions are permitted, and mutable keys can break map lookup."
+          ]
+        },
+        {
+          "title": "SOLID principles",
+          "paragraphs": [
+            "Single responsibility, open/closed, substitution, interface segregation, and dependency inversion guide change boundaries. Apply them to concrete maintenance problems rather than mechanically multiplying classes and interfaces."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Java 21 API reference",
+      "href": "https://docs.oracle.com/en/java/javase/21/docs/api/index.html"
+    }
+  ]
+}

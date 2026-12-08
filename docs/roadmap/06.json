@@ -1,0 +1,136 @@
+{
+  "slug": "roadmap-06-generics",
+  "title": "Generics",
+  "category": "Core Java",
+  "description": "Design a type-safe repository and transfer utilities using bounded generics, wildcard variance, and PECS.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/java.svg",
+  "imageAlt": "Java compilation and execution diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "What generics guarantee",
+      "paragraphs": [
+        "Generic classes and interfaces express relationships among accepted and returned types. A generic method declares its own parameters; a bounded parameter such as T extends Number requires a capability. Generic types are invariant: List<Integer> is not a subtype of List<Number>, because the latter would allow adding a Double.",
+        "An upper-bounded wildcard produces values safely as its bound but cannot accept arbitrary bound values. A lower-bounded wildcard accepts the lower type but produces only Object. PECS summarizes producer extends, consumer super. Use a named type parameter when multiple positions must share the same exact type relationship."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Erasure and unsafe boundaries",
+      "paragraphs": [
+        "Type erasure removes most parameterization from runtime representation, with casts and bridge methods preserving source-level behavior. You cannot instantiate new T(), test instanceof List<String>, or create a normal generic array. Raw types and unsafe generic varargs can produce heap pollution: a variable refers to a value incompatible with its declared parameterized type. Keep unchecked operations small, reviewed, and isolated."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "GenericRepositoryDemo",
+          "description": "Design a type-safe repository and transfer utilities using bounded generics, wildcard variance, and PECS.",
+          "files": [
+            {
+              "filename": "GenericRepositoryDemo.java",
+              "language": "java",
+              "value": "import java.util.ArrayList;\nimport java.util.LinkedHashMap;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.Optional;\n\npublic class GenericRepositoryDemo {\n    interface Identified<ID> { ID id(); }\n    record Customer(Long id, String name) implements Identified<Long> {}\n    interface Repository<ID, T extends Identified<ID>> {\n        void save(T value);\n        Optional<T> find(ID id);\n        List<T> all();\n    }\n    static final class MemoryRepository<ID, T extends Identified<ID>>\n            implements Repository<ID, T> {\n        private final Map<ID, T> values = new LinkedHashMap<>();\n        public void save(T value) { values.put(value.id(), value); }\n        public Optional<T> find(ID id) { return Optional.ofNullable(values.get(id)); }\n        public List<T> all() { return List.copyOf(values.values()); }\n    }\n    static <T> void transfer(List<? extends T> source, List<? super T> target) {\n        for (T value : source) target.add(value);\n    }\n    static double sum(List<? extends Number> values) {\n        double total = 0;\n        for (Number value : values) total += value.doubleValue();\n        return total;\n    }\n    public static void main(String[] args) {\n        Repository<Long, Customer> repository = new MemoryRepository<>();\n        repository.save(new Customer(1L, \"Mira\"));\n        List<Object> report = new ArrayList<>();\n        transfer(repository.all(), report);\n        System.out.println(repository.find(1L).orElseThrow());\n        System.out.println(report);\n        System.out.println(sum(List.of(1, 2, 3)));\n    }\n}\n"
+            }
+          ],
+          "result": "A customer is saved and retrieved without casts; the report accepts Customer values as Objects and the numeric sum is 6.0.",
+          "discussion": [
+            "The repository connects ID and entity types across save and find. An invalid ID type is rejected at source-checking time.",
+            "Transfer reads from the extends side and writes to the super side. It does not promise the target can be read back as Customer."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Generic type arguments do not validate external JSON by themselves.",
+        "Do not suppress unchecked warnings globally."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Why can a List<? extends Number> not accept Integer values?",
+        "Its actual element type could be Double. Reading as Number is safe, but inserting an Integer could break that unknown list’s contract."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Generic classes",
+          "paragraphs": [
+            "A generic class connects member types through parameters such as Repository<ID,T>. Callers get source-level type checking and fewer casts without a separate runtime class per parameterization."
+          ]
+        },
+        {
+          "title": "Generic interfaces",
+          "paragraphs": [
+            "A generic interface expresses a reusable contract among input/output types. Implementations may retain parameters or bind them to concrete types, preserving relationships across the API."
+          ]
+        },
+        {
+          "title": "Generic methods",
+          "paragraphs": [
+            "A generic method declares its own type parameters independently of the containing class. Use it when the relationship is specific to one operation, such as moving compatible values between containers."
+          ]
+        },
+        {
+          "title": "Bounded type parameters",
+          "paragraphs": [
+            "A bound such as T extends Comparable<T> limits accepted types to those supporting required behavior. Multiple bounds combine one optional class bound with interface capabilities."
+          ]
+        },
+        {
+          "title": "Upper and lower bounded wildcards",
+          "paragraphs": [
+            "? extends T safely produces T values; ? super T accepts T values. The wildcard represents an unknown actual type, so write/read permissions differ deliberately."
+          ]
+        },
+        {
+          "title": "Type erasure",
+          "paragraphs": [
+            "Erasure removes most generic arguments from runtime class identity and may insert casts/bridge methods. Runtime validation of external data still needs explicit structural checks."
+          ]
+        },
+        {
+          "title": "PECS principle",
+          "paragraphs": [
+            "Producer Extends, Consumer Super describes variance at an API boundary. It is not an instruction to put wildcards on every declaration; exact types are clearer when no variance is needed."
+          ]
+        },
+        {
+          "title": "Generic inheritance",
+          "paragraphs": [
+            "Parameterized types are invariant even when their arguments have an inheritance relationship. List<Integer> cannot become List<Number>, because that would permit inserting other Number subtypes."
+          ]
+        },
+        {
+          "title": "Heap pollution",
+          "paragraphs": [
+            "Heap pollution makes a parameterized reference point to incompatible contents, commonly through raw types or unsafe varargs. The resulting ClassCastException can occur far from the original unchecked operation."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Java 21 API reference",
+      "href": "https://docs.oracle.com/en/java/javase/21/docs/api/index.html"
+    }
+  ]
+}

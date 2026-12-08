@@ -1,4 +1,3 @@
-import { ChevronDown, ListOrdered } from "lucide-react";
 import type { GuideSection } from "../../../docs/types";
 
 export default function SectionDetails({ section }: { section: GuideSection }) {
@@ -38,28 +37,6 @@ export default function SectionDetails({ section }: { section: GuideSection }) {
           </dl>
           {section.complexity.note && <p>{section.complexity.note}</p>}
         </div>
-      )}
-      {section.walkthrough && section.walkthrough.length > 0 && (
-        <details className="docs-walkthrough">
-          <summary>
-            <span><ListOrdered size={18} aria-hidden="true" /> Explain the code</span>
-            <span className="docs-disclosure-label">
-              {section.walkthrough.length} notes
-              <ChevronDown size={16} aria-hidden="true" />
-            </span>
-          </summary>
-          <ol>
-            {section.walkthrough.map((step, index) => (
-              <li key={`${step.lines}-${index}`}>
-                <span className="docs-line-reference">Lines {step.lines}</span>
-                <div>
-                  {step.statement && <code>{step.statement}</code>}
-                  <p>{step.explanation}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </details>
       )}
       {section.pitfalls && section.pitfalls.length > 0 && (
         <aside className="docs-pitfalls" aria-label="Edge cases and common mistakes">

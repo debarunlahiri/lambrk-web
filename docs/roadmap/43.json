@@ -1,0 +1,287 @@
+{
+  "slug": "roadmap-43-system-design-fundamentals",
+  "title": "System Design Fundamentals",
+  "category": "System Design",
+  "description": "Implement a deterministic token-bucket limiter and reason about scaling, consistency, backpressure, and failure recovery.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Define the service objective first",
+      "paragraphs": [
+        "Latency measures elapsed time for an operation and throughput measures work per time interval. Scalability is the ability to handle growth; availability is readiness to serve, reliability is correct operation over time, and fault tolerance is continued behavior under specified failures. Horizontal scaling adds instances; vertical scaling changes an instance’s capacity. Define the traffic shape, data volume, tail-latency target, and acceptable degradation before selecting components.",
+        "CAP concerns consistency and availability during a network partition under a precise model; it does not mean every system always chooses only two properties. PACELC adds the normal-operation latency/consistency tradeoff. Consistency models determine what readers can observe. Replication, sharding, quorum decisions, and leader election change these guarantees rather than simply making a database faster."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Traffic and data-placement tools",
+      "paragraphs": [
+        "Load balancers can use round-robin, least-connections, or weighted strategies; consistent hashing reduces remapping when membership changes. A CDN caches content near clients. Reverse proxies front servers; forward proxies act for clients. Caches and queues absorb particular workloads but need limits. Bloom filters can reject definite non-members with possible false positives and require careful deletion strategy.",
+        "Fixed windows can burst at boundaries, sliding windows approximate or record recent traffic, token buckets allow bounded bursts with refill, and leaky buckets smooth departures. Snowflake-style IDs combine time, worker identity, and sequence with clock/identity risks. Raft uses leader election and replicated log agreement; heartbeats are failure suspicions rather than proof that a node is dead. Disaster recovery needs tested backup restoration, RPO, and RTO. Backpressure slows producers; load shedding rejects excess work deliberately."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "TokenBucketDemo",
+          "description": "Implement a deterministic token-bucket limiter and reason about scaling, consistency, backpressure, and failure recovery.",
+          "files": [
+            {
+              "filename": "TokenBucketDemo.java",
+              "language": "java",
+              "value": "import java.time.Duration;\nimport java.util.function.LongSupplier;\n\npublic class TokenBucketDemo {\n    static final class TokenBucket {\n        private final double capacity;\n        private final double tokensPerNano;\n        private final LongSupplier nanoTime;\n        private double tokens;\n        private long updatedAt;\n        TokenBucket(int capacity, int refillTokens, Duration interval, LongSupplier nanoTime) {\n            if (capacity < 1 || refillTokens < 1 || interval.isZero() || interval.isNegative()) {\n                throw new IllegalArgumentException(\"Invalid bucket configuration\");\n            }\n            this.capacity = capacity;\n            this.tokens = capacity;\n            this.tokensPerNano = (double) refillTokens / interval.toNanos();\n            this.nanoTime = nanoTime;\n            this.updatedAt = nanoTime.getAsLong();\n        }\n        synchronized boolean acquire() {\n            long now = nanoTime.getAsLong();\n            long elapsed = Math.max(0, now - updatedAt);\n            tokens = Math.min(capacity, tokens + elapsed * tokensPerNano);\n            updatedAt = now;\n            if (tokens < 1) return false;\n            tokens -= 1;\n            return true;\n        }\n    }\n    public static void main(String[] args) {\n        long[] now = {0};\n        TokenBucket bucket = new TokenBucket(2, 1, Duration.ofSeconds(1), () -> now[0]);\n        System.out.println(bucket.acquire());\n        System.out.println(bucket.acquire());\n        System.out.println(bucket.acquire());\n        now[0] += Duration.ofSeconds(1).toNanos();\n        System.out.println(bucket.acquire());\n    }\n}\n"
+            }
+          ],
+          "result": "Two immediate requests succeed, a third is rejected, and one succeeds after a simulated second of refill.",
+          "discussion": [
+            "The monotonic time supplier avoids wall-clock jumps in the local limiter and makes the scenario deterministic without sleeping.",
+            "This bucket is per object in one JVM. A distributed limit needs an atomic shared operation or a deliberate allocation scheme; multiplying instances otherwise multiplies the permitted burst."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not call a system highly available without defining the dependency and failure model.",
+        "A queue without bounds converts overload into increasing latency and memory pressure."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "A database partition isolates one replica. Must the service reject all requests?",
+        "The answer depends on each operation’s consistency requirement and the system’s coordination model. Some stale reads may be acceptable while inventory decrements require a leader or quorum."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Horizontal vs vertical scaling",
+          "paragraphs": [
+            "Vertical scaling makes one machine bigger; horizontal scaling adds machines. Vertical is simple but capped, while horizontal needs partitioning or statelessness."
+          ]
+        },
+        {
+          "title": "Scalability",
+          "paragraphs": [
+            "Scalability is the ability to handle growth by adding resources predictably. Identify which load dimension grows and where the bottleneck is."
+          ]
+        },
+        {
+          "title": "Availability",
+          "paragraphs": [
+            "Availability is the proportion of time or requests served successfully. State it as an objective; 99.9% allows about 43 minutes of downtime in 30 days."
+          ]
+        },
+        {
+          "title": "Reliability",
+          "paragraphs": [
+            "Reliability is performing correctly over time. A system can be reachable yet unreliable if it returns wrong results or loses data."
+          ]
+        },
+        {
+          "title": "Fault tolerance",
+          "paragraphs": [
+            "Fault tolerance means continuing, possibly degraded, when components fail. Remove single points of failure and test failover."
+          ]
+        },
+        {
+          "title": "Latency",
+          "paragraphs": [
+            "Latency is the time for one operation. Track percentiles such as p95 and p99 because averages hide slow requests."
+          ]
+        },
+        {
+          "title": "Throughput",
+          "paragraphs": [
+            "Throughput is work completed per unit of time. It often trades against latency as utilization approaches capacity."
+          ]
+        },
+        {
+          "title": "CAP theorem",
+          "paragraphs": [
+            "CAP says that during a network partition a distributed system must give up either consistency (linearizability) or availability. It does not describe normal operation."
+          ]
+        },
+        {
+          "title": "PACELC theorem",
+          "paragraphs": [
+            "PACELC adds that else, without a partition, systems still trade latency against consistency."
+          ]
+        },
+        {
+          "title": "Consistency models",
+          "paragraphs": [
+            "Consistency models define what reads may observe, from linearizable through causal to eventual. Choose per operation, including read-your-writes needs."
+          ]
+        },
+        {
+          "title": "Load balancing algorithms",
+          "paragraphs": [
+            "Common algorithms are round robin, weighted, least connections, and hashing. Long-lived or uneven requests favor load-aware choices."
+          ]
+        },
+        {
+          "title": "Consistent hashing",
+          "paragraphs": [
+            "Consistent hashing maps keys and nodes onto a ring so membership changes move only some keys. Virtual nodes improve balance."
+          ]
+        },
+        {
+          "title": "Database replication",
+          "paragraphs": [
+            "Replication copies data to other nodes for availability and read scale. Synchronous replication adds latency; asynchronous replication can lose recent writes on failover."
+          ]
+        },
+        {
+          "title": "Database sharding",
+          "paragraphs": [
+            "Sharding partitions data across databases by a shard key. Poor keys create hot spots, and cross-shard queries and rebalancing are costly."
+          ]
+        },
+        {
+          "title": "Content Delivery Networks",
+          "paragraphs": [
+            "A CDN caches content near users. Control freshness with cache headers and versioned URLs, and never cache private responses publicly."
+          ]
+        },
+        {
+          "title": "Reverse proxy",
+          "paragraphs": [
+            "A reverse proxy sits in front of servers to terminate TLS, route, cache, and protect them."
+          ]
+        },
+        {
+          "title": "Forward proxy",
+          "paragraphs": [
+            "A forward proxy acts for clients reaching external servers, applying filtering or egress policy."
+          ]
+        },
+        {
+          "title": "Message queues",
+          "paragraphs": [
+            "Message queues buffer work between producers and consumers. They do not increase processing capacity, so a persistent backlog needs scaling or shedding."
+          ]
+        },
+        {
+          "title": "Distributed caching",
+          "paragraphs": [
+            "A distributed cache spreads hot data across nodes to reduce source load. Plan for hot keys, eviction, and cold restarts."
+          ]
+        },
+        {
+          "title": "Rate limiting algorithms",
+          "paragraphs": [
+            "Rate limiting bounds requests per identity or resource. Return 429 with retry guidance and decide behavior if the limiter store fails."
+          ]
+        },
+        {
+          "title": "Token Bucket",
+          "paragraphs": [
+            "Token Bucket refills tokens at a steady rate up to a capacity, allowing controlled bursts."
+          ]
+        },
+        {
+          "title": "Leaky Bucket",
+          "paragraphs": [
+            "Leaky Bucket drains queued requests at a constant rate and rejects overflow, smoothing output."
+          ]
+        },
+        {
+          "title": "Fixed Window",
+          "paragraphs": [
+            "Fixed Window counts requests per interval. It is cheap but permits a burst of twice the limit around a boundary."
+          ]
+        },
+        {
+          "title": "Sliding Window",
+          "paragraphs": [
+            "Sliding Window evaluates the most recent period with a log or weighted counters, trading memory or precision for smoother limits."
+          ]
+        },
+        {
+          "title": "Bloom Filter",
+          "paragraphs": [
+            "A Bloom filter tests set membership compactly with possible false positives but no false negatives. Standard filters cannot delete entries."
+          ]
+        },
+        {
+          "title": "Distributed ID generation",
+          "paragraphs": [
+            "Distributed ID generation produces unique identifiers without a single bottleneck, using UUIDs, allocated ranges, or time-based schemes. Consider ordering and index locality."
+          ]
+        },
+        {
+          "title": "Snowflake ID",
+          "paragraphs": [
+            "Snowflake IDs combine a timestamp, machine identifier, and sequence in 64 bits. They are roughly time ordered and need handling for clock rollback."
+          ]
+        },
+        {
+          "title": "Leader election",
+          "paragraphs": [
+            "Leader election picks one node to coordinate. Use leases and fencing so an old leader cannot keep writing."
+          ]
+        },
+        {
+          "title": "Raft consensus",
+          "paragraphs": [
+            "Raft achieves consensus through leader election and a replicated log committed by a majority. Five voters tolerate two failures."
+          ]
+        },
+        {
+          "title": "Heartbeat mechanisms",
+          "paragraphs": [
+            "Heartbeats are periodic signals of liveness. A missed heartbeat means suspected failure, not proof, so tune timeouts."
+          ]
+        },
+        {
+          "title": "Health checks",
+          "paragraphs": [
+            "Health checks decide whether an instance should get traffic or be replaced. Keep them cheap and avoid removing every instance because one shared dependency fails."
+          ]
+        },
+        {
+          "title": "Disaster recovery",
+          "paragraphs": [
+            "Disaster recovery restores service after major loss. Define recovery time and recovery point objectives and rehearse restores."
+          ]
+        },
+        {
+          "title": "Backpressure",
+          "paragraphs": [
+            "Backpressure signals producers to slow when consumers are saturated, using bounded queues or demand protocols."
+          ]
+        },
+        {
+          "title": "Load shedding",
+          "paragraphs": [
+            "Load shedding rejects lower-priority work early to protect critical requests during overload."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

@@ -1,0 +1,220 @@
+{
+  "slug": "roadmap-26-spring-transaction-management",
+  "title": "Spring Transaction Management",
+  "category": "Database and Persistence",
+  "description": "Reserve inventory and insert an outbox message in one local database transaction, with explicit rollback and delivery boundaries.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Transaction boundaries and propagation",
+      "paragraphs": [
+        "@Transactional is declarative metadata interpreted by transaction infrastructure around a managed invocation. PlatformTransactionManager coordinates a resource-specific transaction; TransactionTemplate provides an explicit callback boundary. REQUIRED joins or starts a transaction, REQUIRES_NEW suspends the current one and starts another, SUPPORTS runs within one if present, and NOT_SUPPORTED suspends transactional execution.",
+        "MANDATORY requires a transaction, NEVER forbids one, and NESTED relies on savepoint behavior supported by the chosen manager/resource. Read-only is a hint and optimization opportunity, not an authorization or universal write prohibition. Isolation, timeout, and rollback rules must match the manager. By default ordinary Spring rollback rules distinguish unchecked from checked failures; declare intentional exceptions explicitly."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Proxy calls and distributed work",
+      "paragraphs": [
+        "Self-invocation usually bypasses transaction advice. Multiple transaction managers require explicit resource ownership; a local database transaction does not atomically commit an HTTP call or arbitrary broker publish. Distributed transactions can coordinate compatible resources but add latency and availability coupling. A transactional outbox persists business change and delivery intent together, then retries delivery separately.",
+        "The example requires spring-jdbc or data-jpa, a configured PostgreSQL datasource, and the schema below. The caller must invoke the managed service through a separate bean. The relay is described as a separate concern because reliable claiming, leases, duplicate delivery, and acknowledgments need explicit implementation."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "InventoryReservation",
+          "description": "Reserve inventory and insert an outbox message in one local database transaction, with explicit rollback and delivery boundaries.",
+          "files": [
+            {
+              "filename": "InventoryReservation.java",
+              "language": "java",
+              "value": "package training.stock;\nimport java.util.UUID;\nimport org.springframework.jdbc.core.JdbcTemplate;\nimport org.springframework.stereotype.Service;\nimport org.springframework.transaction.annotation.Transactional;\n\n@Service\npublic class InventoryReservation {\n    private final JdbcTemplate jdbc;\n    public InventoryReservation(JdbcTemplate jdbc) { this.jdbc = jdbc; }\n    @Transactional(timeout = 5, rollbackFor = Exception.class)\n    public UUID reserve(String sku, int quantity) {\n        if (quantity < 1) throw new IllegalArgumentException(\"Positive quantity required\");\n        int changed = jdbc.update(\n            \"update stock set available = available - ? where sku = ? and available >= ?\",\n            quantity, sku, quantity);\n        if (changed != 1) throw new IllegalStateException(\"Insufficient stock\");\n        UUID event = UUID.randomUUID();\n        jdbc.update(\"insert into outbox(id, event_type, sku, quantity) values (?, ?, ?, ?)\",\n            event, \"StockReserved\", sku, quantity);\n        return event;\n    }\n}\n"
+            },
+            {
+              "filename": "V2__outbox.sql",
+              "language": "sql",
+              "value": "CREATE TABLE outbox (\n    id uuid PRIMARY KEY,\n    event_type text NOT NULL,\n    sku text NOT NULL,\n    quantity integer NOT NULL,\n    created_at timestamptz NOT NULL DEFAULT now(),\n    published_at timestamptz\n);\nCREATE INDEX outbox_pending ON outbox(created_at) WHERE published_at IS NULL;\n"
+            }
+          ],
+          "result": "The stock decrement and outbox insert either commit together or both roll back. The message is not yet published to a broker.",
+          "discussion": [
+            "The conditional update enforces available stock within the database write, so two requests cannot both rely on the same stale read.",
+            "A relay should publish the durable event ID and mark delivery only after broker acknowledgment. A crash after publish but before marking can duplicate the event; consumers must deduplicate safely."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "REQUIRES_NEW can consume an additional connection while an outer transaction holds one.",
+        "An exception caught and swallowed inside the method may change rollback behavior or leave a rollback-only transaction."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "A broker is down during checkout. Should the database transaction wait for it?",
+        "Persist an outbox intent with the checkout and let a bounded relay retry. Communicate the business state accurately; persisted intent is not proof that downstream processing completed."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Declarative transactions",
+          "paragraphs": [
+            "Declarative transactions place metadata on operations and rely on managed interception. They keep business code concise but make proxy boundaries and rollback policy essential knowledge."
+          ]
+        },
+        {
+          "title": "Programmatic transactions",
+          "paragraphs": [
+            "Programmatic transactions make boundaries explicit through transaction APIs or callbacks. Use them when control flow needs deliberate boundaries rather than scattering manual commit/rollback across services."
+          ]
+        },
+        {
+          "title": "@Transactional",
+          "paragraphs": [
+            "@Transactional defines propagation, isolation, timeout, read-only, and rollback metadata. Its presence on a method does not activate behavior on self-invocation or an unmanaged object."
+          ]
+        },
+        {
+          "title": "PlatformTransactionManager",
+          "paragraphs": [
+            "PlatformTransactionManager coordinates a transaction for a specific resource model. A JDBC manager and a JPA manager are not interchangeable solutions for arbitrary multi-resource atomicity."
+          ]
+        },
+        {
+          "title": "TransactionTemplate",
+          "paragraphs": [
+            "TransactionTemplate executes a callback within configured transaction semantics. Failures and rollback-only state must still be handled consistently with the business contract."
+          ]
+        },
+        {
+          "title": "Transaction propagation",
+          "paragraphs": [
+            "Propagation defines how an invocation interacts with an existing transaction. It is independent from isolation, which defines visibility/conflict semantics inside a transaction."
+          ]
+        },
+        {
+          "title": "REQUIRED",
+          "paragraphs": [
+            "REQUIRED joins a current transaction or starts one. An inner failure can mark the shared transaction rollback-only even if an outer layer later catches the exception."
+          ]
+        },
+        {
+          "title": "REQUIRES_NEW",
+          "paragraphs": [
+            "REQUIRES_NEW starts an independent transaction while suspending the outer one. It can require another connection and commits independently of the outer operation's eventual success."
+          ]
+        },
+        {
+          "title": "SUPPORTS",
+          "paragraphs": [
+            "SUPPORTS joins a transaction if one exists but otherwise permits nontransactional execution. Use it only when both execution modes have acceptable semantics."
+          ]
+        },
+        {
+          "title": "NOT_SUPPORTED",
+          "paragraphs": [
+            "NOT_SUPPORTED suspends a current transaction for the invocation. It does not make external side effects reversible when the surrounding transaction later rolls back."
+          ]
+        },
+        {
+          "title": "MANDATORY",
+          "paragraphs": [
+            "MANDATORY rejects calls without an existing transaction. It can enforce an application assembly expectation when the operation must belong to a larger unit of work."
+          ]
+        },
+        {
+          "title": "NEVER",
+          "paragraphs": [
+            "NEVER rejects transactional callers. This is a contract check, not merely a performance optimization or an alternate spelling of read-only."
+          ]
+        },
+        {
+          "title": "NESTED",
+          "paragraphs": [
+            "NESTED uses savepoint-like behavior within a transaction when supported. It is not an independent distributed transaction and manager/resource support must be verified."
+          ]
+        },
+        {
+          "title": "Transaction isolation",
+          "paragraphs": [
+            "Isolation determines visibility and conflict behavior for concurrent work. Protect the actual invariant with engine-appropriate constraints/locks rather than assuming an annotation name guarantees it."
+          ]
+        },
+        {
+          "title": "Transaction rollback rules",
+          "paragraphs": [
+            "Rollback rules decide which failures trigger rollback. Default handling of checked versus unchecked exceptions can surprise callers; make exceptional business contracts explicit."
+          ]
+        },
+        {
+          "title": "Read-only transactions",
+          "paragraphs": [
+            "Read-only can guide provider optimizations and communicate intent. It is not a universal prohibition on writes or a replacement for database permissions."
+          ]
+        },
+        {
+          "title": "Transaction timeout",
+          "paragraphs": [
+            "Timeout bounds supported transactional work under manager/resource rules. It is not a universal deadline that interrupts every arbitrary HTTP call or thread operation."
+          ]
+        },
+        {
+          "title": "Transaction proxy internals",
+          "paragraphs": [
+            "Transaction advice opens/joins work before invocation and completes it after return/failure. Returning a value from the target is not proof the enclosing commit cannot still fail."
+          ]
+        },
+        {
+          "title": "Transaction self-invocation problem",
+          "paragraphs": [
+            "Self-invocation bypasses the external proxy in ordinary proxy mode. Move the transactional operation to another managed collaborator or choose an explicit transaction API."
+          ]
+        },
+        {
+          "title": "Multiple transaction managers",
+          "paragraphs": [
+            "Several managers require explicit selection and a clear ownership model. Two unrelated local managers do not automatically form one atomic distributed transaction."
+          ]
+        },
+        {
+          "title": "Distributed transactions",
+          "paragraphs": [
+            "Distributed transactions coordinate compatible participants under a protocol such as two-phase commit. Availability coupling, coordinator recovery, and operational complexity must justify the choice."
+          ]
+        },
+        {
+          "title": "Transactional outbox pattern",
+          "paragraphs": [
+            "An outbox stores business change and delivery intent in one local commit. Relay delivery is normally at least once, so event identity and idempotent consumers remain necessary."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

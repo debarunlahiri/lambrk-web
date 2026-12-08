@@ -1,0 +1,215 @@
+{
+  "slug": "roadmap-18-spring-annotations",
+  "title": "Spring Annotations",
+  "category": "Spring Framework",
+  "description": "Use annotations to express bean roles, selection, profiles, lifecycle, and explicit configuration rather than treating annotations as magic.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Roles and dependency selection",
+      "paragraphs": [
+        "@Component marks a scanned bean; @Service and @Repository communicate service and persistence roles, with repository exception translation available through appropriate infrastructure. @Controller participates in MVC view handling, while @RestController combines controller behavior with response-body serialization. @Autowired asks the container to resolve injection; a single constructor normally needs no annotation.",
+        "@Qualifier narrows candidates and @Primary provides a preferred candidate for unqualified injection. @Configuration groups bean definitions, @Bean defines an instance, @ComponentScan determines discovery boundaries, @Import brings configuration into the context, and @Conditional guards registration. @Order controls ordering only at integration points that honor it."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Environment and lifecycle",
+      "paragraphs": [
+        "@Profile selects environment-specific registrations. @PropertySource adds a property source; @Value resolves individual values or expressions, while typed configuration properties scale better for a coherent settings object. @Scope changes lifetime, @Lazy defers initialization, and @DependsOn establishes initialization order rather than an ordinary injected dependency.",
+        "Jakarta @PostConstruct and @PreDestroy express lifecycle callbacks. Keep initialization bounded: contacting an unreliable external service during startup can prevent readiness. Profiles are not a place to embed secrets, and @Lazy can defer a failure until the first customer request rather than fixing it."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "AnnotationConfigDemo",
+          "description": "Use annotations to express bean roles, selection, profiles, lifecycle, and explicit configuration rather than treating annotations as magic.",
+          "files": [
+            {
+              "filename": "AnnotationConfigDemo.java",
+              "language": "java",
+              "value": "package training;\n\nimport java.time.Clock;\nimport java.time.Instant;\nimport org.springframework.beans.factory.annotation.Qualifier;\nimport org.springframework.context.annotation.AnnotationConfigApplicationContext;\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.context.annotation.Primary;\nimport org.springframework.context.annotation.Profile;\n\npublic class AnnotationConfigDemo {\n    interface Sender { String send(String body); }\n    record MessageService(Sender sender, Clock clock) {\n        String publish(String body) { return sender.send(clock.instant() + \" \" + body); }\n    }\n    @Configuration(proxyBeanMethods = false)\n    static class Config {\n        @Bean @Primary Sender defaultSender() { return body -> \"default:\" + body; }\n        @Bean(\"audit\") Sender auditSender() { return body -> \"audit:\" + body; }\n        @Bean @Profile(\"training\") Clock fixedClock() {\n            return Clock.fixed(Instant.parse(\"2025-01-01T00:00:00Z\"), java.time.ZoneOffset.UTC);\n        }\n        @Bean @Profile(\"!training\") Clock systemClock() { return Clock.systemUTC(); }\n        @Bean MessageService messageService(@Qualifier(\"audit\") Sender sender, Clock clock) {\n            return new MessageService(sender, clock);\n        }\n    }\n    public static void main(String[] args) {\n        try (var context = new AnnotationConfigApplicationContext()) {\n            context.getEnvironment().setActiveProfiles(\"training\");\n            context.register(Config.class);\n            context.refresh();\n            System.out.println(context.getBean(MessageService.class).publish(\"Order accepted\"));\n            System.out.println(context.getBean(Sender.class).send(\"Unqualified\"));\n        }\n    }\n}\n"
+            }
+          ],
+          "result": "The qualified service selects the audit sender with a fixed timestamp; unqualified Sender lookup chooses the primary bean.",
+          "discussion": [
+            "The profile is set before context refresh so registration conditions see the intended environment. Only one Clock definition is active.",
+            "The primary candidate does not override an explicit qualifier. This distinction prevents accidental provider selection when several integrations implement one interface."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "@Order is not a general guarantee of singleton startup sequence.",
+        "Do not put plaintext production credentials in profile-specific configuration."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Two beans implement the same interface. When should you use @Qualifier rather than @Primary?",
+        "Use a qualifier when a consumer needs a specific role. Primary is a sensible default for unqualified consumers, not a replacement for explicit role selection."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "@Component",
+          "paragraphs": [
+            "@Component marks a class as an eligible scanned bean. Discovery still depends on the configured package boundary, conditions, and an active Spring context."
+          ]
+        },
+        {
+          "title": "@Service",
+          "paragraphs": [
+            "@Service is a component stereotype communicating application/domain service intent. It is not a transaction boundary unless transaction metadata and infrastructure are also present."
+          ]
+        },
+        {
+          "title": "@Repository",
+          "paragraphs": [
+            "@Repository marks persistence-oriented components and can participate in exception translation when the required infrastructure is active. It does not automatically generate arbitrary implementation methods."
+          ]
+        },
+        {
+          "title": "@Controller",
+          "paragraphs": [
+            "@Controller identifies an MVC handler, commonly returning view names/model data. Use response-body semantics explicitly when the handler should serialize a representation instead."
+          ]
+        },
+        {
+          "title": "@RestController",
+          "paragraphs": [
+            "@RestController combines controller registration with response-body behavior. Returned values are passed through configured message converters, so serialization and DTO ownership remain important."
+          ]
+        },
+        {
+          "title": "@Autowired",
+          "paragraphs": [
+            "@Autowired asks Spring to resolve a dependency at an injection point. A single constructor normally needs no annotation, and optional injection should reflect a real optional capability."
+          ]
+        },
+        {
+          "title": "@Qualifier",
+          "paragraphs": [
+            "@Qualifier narrows a type-matched candidate set by semantic identity. It is useful when several implementations play distinct roles and one global default would be ambiguous."
+          ]
+        },
+        {
+          "title": "@Primary",
+          "paragraphs": [
+            "@Primary selects a preferred candidate for unqualified single-valued injection. It does not override an explicit qualifier or make a collection of candidates contain only one bean."
+          ]
+        },
+        {
+          "title": "@Configuration",
+          "paragraphs": [
+            "@Configuration declares a configuration class. Full proxy mode intercepts relevant bean-method calls; lightweight proxyBeanMethods=false requires ordinary Java call semantics to be considered explicitly."
+          ]
+        },
+        {
+          "title": "@Bean",
+          "paragraphs": [
+            "@Bean registers the result of a factory method as a managed bean. Method parameters express dependencies and lifecycle options can control initialization/destruction behavior."
+          ]
+        },
+        {
+          "title": "@ComponentScan",
+          "paragraphs": [
+            "@ComponentScan defines discovery packages and filters. Overly broad scans can activate unrelated configuration, duplicate integrations, or expose unintended controllers."
+          ]
+        },
+        {
+          "title": "@Scope",
+          "paragraphs": [
+            "@Scope changes the bean's lifecycle scope. Injecting a short-lived object into a singleton requires a provider/scoped proxy or another explicit lifetime bridge."
+          ]
+        },
+        {
+          "title": "@Lazy",
+          "paragraphs": [
+            "@Lazy defers creation or resolves through a lazy proxy at supported points. It can reduce eager startup cost but can also move a configuration failure into customer traffic."
+          ]
+        },
+        {
+          "title": "@Value",
+          "paragraphs": [
+            "@Value resolves an individual property or expression. Prefer typed configuration binding for a related settings group with validation and discoverable metadata."
+          ]
+        },
+        {
+          "title": "@Profile",
+          "paragraphs": [
+            "@Profile conditionally registers definitions for named environment expressions. It selects configuration, not a secure storage mechanism for secrets."
+          ]
+        },
+        {
+          "title": "@PropertySource",
+          "paragraphs": [
+            "@PropertySource adds a configured property resource to the environment. Its timing and supported resource format differ from Boot's config-data system, so do not assume identical precedence or YAML behavior."
+          ]
+        },
+        {
+          "title": "@PostConstruct",
+          "paragraphs": [
+            "@PostConstruct runs after dependency population under lifecycle processing. Keep it bounded and avoid relying on proxy interception of internal calls during initialization."
+          ]
+        },
+        {
+          "title": "@PreDestroy",
+          "paragraphs": [
+            "@PreDestroy requests a managed destruction callback. Abrupt process termination and prototype lifecycles do not guarantee every callback runs, so durable correctness must not depend on it alone."
+          ]
+        },
+        {
+          "title": "@DependsOn",
+          "paragraphs": [
+            "@DependsOn expresses initialization ordering without an ordinary injected reference. Prefer direct dependency injection where one component actually needs another's capability."
+          ]
+        },
+        {
+          "title": "@Import",
+          "paragraphs": [
+            "@Import registers additional configuration or supported import infrastructure. It makes composition explicit without widening component scanning to an entire dependency tree."
+          ]
+        },
+        {
+          "title": "@Conditional",
+          "paragraphs": [
+            "@Conditional evaluates a registration condition at configuration time. It does not continuously add/remove beans whenever a runtime variable changes."
+          ]
+        },
+        {
+          "title": "@Order",
+          "paragraphs": [
+            "@Order supplies ordering metadata to integrations that honor it. It is not a universal command for singleton construction order or thread scheduling."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

@@ -1,0 +1,2225 @@
+{
+  "slug": "sql",
+  "title": "SQL",
+  "category": "250 interview questions",
+  "description": "250 SQL interview and coding questions in Oracle SQL, from basic filtering to window functions, performance and transactions.",
+  "prerequisites": "Basic knowledge of relational tables. Examples target Oracle Database 19c or later.",
+  "image": "/docs/sql.svg",
+  "imageAlt": "Order in which a SQL query is logically processed",
+  "caption": "Work through the levels in order, and try each question before reading the answer.",
+  "sections": [
+    {
+      "id": "setup",
+      "title": "Sample schema",
+      "paragraphs": [
+        "Queries use Oracle SQL (19c or later). Names that start with a colon, such as :n, are bind variables.",
+        "The tables below are used throughout. Several queries use the order_totals view."
+      ],
+      "code": {
+        "language": "sql",
+        "filename": "schema.sql",
+        "value": "-- departments (department_id, department_name)\n-- employees (employee_id, first_name, last_name, gender, birth_date, hire_date, salary, department_id, manager_id)\n-- staging_employees (same columns as employees)\n-- employee_history (history_id, employee_id, salary, department_id, changed_at)\n-- customers (customer_id, customer_name, email, city)\n-- products (product_id, product_name, category, price)\n-- orders (order_id, customer_id, order_date, status)\n-- order_items (order_id, product_id, quantity, unit_price)\n-- inventory (warehouse_id, product_id, quantity, min_quantity, out_of_stock_since)\n-- sales (sale_id, sale_date, amount)\n-- transactions (txn_id, customer_id, txn_time, amount)\n-- attendance (employee_id, work_date, status)\n-- logins (user_id, login_time)\n-- activities (user_id, activity_time TIMESTAMP)\n-- shifts (shift_id, employee_id, start_time, end_time)\n-- reservations (reservation_id, room_id, check_in, check_out)\n-- machine_status (machine_id, status, changed_at DATE)\n-- parameter_history (equipment_id, parameter_name, value, lsl, usl, recorded_at)\n-- hourly_readings (equipment_id, reading_time, value)\n-- accounts (account_id, balance, version)\n\nCREATE VIEW order_totals AS\nSELECT o.order_id, o.customer_id, o.order_date, o.status,\n       SUM(i.quantity * i.unit_price) AS total_amount\nFROM orders o\nJOIN order_items i ON i.order_id = o.order_id\nGROUP BY o.order_id, o.customer_id, o.order_date, o.status;"
+      }
+    },
+    {
+      "id": "level-1",
+      "title": "Level 1: Beginner",
+      "paragraphs": [],
+      "concepts": [
+        {
+          "title": "1. Retrieve all records from an employee table.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_1.sql",
+            "value": "SELECT * FROM employees;"
+          }
+        },
+        {
+          "title": "2. Retrieve only employee names and salaries.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_2.sql",
+            "value": "SELECT first_name, last_name, salary FROM employees;"
+          }
+        },
+        {
+          "title": "3. Find employees whose salary is greater than 50,000.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_3.sql",
+            "value": "SELECT * FROM employees WHERE salary > 50000;"
+          }
+        },
+        {
+          "title": "4. Find employees whose salary is between 30,000 and 80,000.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_4.sql",
+            "value": "SELECT * FROM employees WHERE salary BETWEEN 30000 AND 80000;"
+          }
+        },
+        {
+          "title": "5. Find employees belonging to the IT department.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_5.sql",
+            "value": "SELECT e.*\nFROM employees e\nJOIN departments d ON d.department_id = e.department_id\nWHERE d.department_name = 'IT';"
+          }
+        },
+        {
+          "title": "6. Find employees who do not belong to the IT department.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_6.sql",
+            "value": "-- LEFT JOIN keeps employees who have no department.\nSELECT e.*\nFROM employees e\nLEFT JOIN departments d ON d.department_id = e.department_id\nWHERE d.department_name <> 'IT' OR d.department_name IS NULL;"
+          }
+        },
+        {
+          "title": "7. Find employees whose age is greater than 30.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_7.sql",
+            "value": "SELECT *\nFROM employees\nWHERE birth_date <= ADD_MONTHS(TRUNC(SYSDATE), -12 * 31);"
+          }
+        },
+        {
+          "title": "8. Find employees whose names start with A.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_8.sql",
+            "value": "SELECT * FROM employees WHERE first_name LIKE 'A%';"
+          }
+        },
+        {
+          "title": "9. Find employees whose names end with N.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_9.sql",
+            "value": "SELECT * FROM employees WHERE UPPER(first_name) LIKE '%N';"
+          }
+        },
+        {
+          "title": "10. Find employees whose names contain a specific character.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_10.sql",
+            "value": "SELECT * FROM employees WHERE INSTR(LOWER(first_name), 'a') > 0;"
+          }
+        },
+        {
+          "title": "11. Find employees whose names contain exactly five characters.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_11.sql",
+            "value": "SELECT * FROM employees WHERE LENGTH(first_name) = 5;"
+          }
+        },
+        {
+          "title": "12. Find employees whose salary is NULL.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_12.sql",
+            "value": "SELECT * FROM employees WHERE salary IS NULL;"
+          }
+        },
+        {
+          "title": "13. Find employees whose salary is not NULL.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_13.sql",
+            "value": "SELECT * FROM employees WHERE salary IS NOT NULL;"
+          }
+        },
+        {
+          "title": "14. Find employees belonging to multiple specified departments.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_14.sql",
+            "value": "SELECT e.*, d.department_name\nFROM employees e\nJOIN departments d ON d.department_id = e.department_id\nWHERE d.department_name IN ('IT', 'HR', 'Finance');"
+          }
+        },
+        {
+          "title": "15. Retrieve all distinct department names.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_15.sql",
+            "value": "SELECT DISTINCT department_name FROM departments;"
+          }
+        },
+        {
+          "title": "16. Retrieve all distinct employee salaries.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_16.sql",
+            "value": "SELECT DISTINCT salary FROM employees WHERE salary IS NOT NULL;"
+          }
+        },
+        {
+          "title": "17. Sort employees by salary in ascending order.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_17.sql",
+            "value": "SELECT * FROM employees ORDER BY salary ASC NULLS LAST;"
+          }
+        },
+        {
+          "title": "18. Sort employees by salary in descending order.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_18.sql",
+            "value": "SELECT * FROM employees ORDER BY salary DESC NULLS LAST;"
+          }
+        },
+        {
+          "title": "19. Sort employees by department and salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_19.sql",
+            "value": "SELECT * FROM employees ORDER BY department_id, salary DESC NULLS LAST;"
+          }
+        },
+        {
+          "title": "20. Retrieve the first five employee records.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_20.sql",
+            "value": "-- \"First\" needs an explicit order.\nSELECT * FROM employees ORDER BY employee_id FETCH FIRST 5 ROWS ONLY;"
+          }
+        },
+        {
+          "title": "21. Retrieve the last five employees based on employee ID.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_21.sql",
+            "value": "SELECT * FROM employees ORDER BY employee_id DESC FETCH FIRST 5 ROWS ONLY;"
+          }
+        },
+        {
+          "title": "22. Find employees who joined after a specific date.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_22.sql",
+            "value": "SELECT * FROM employees WHERE hire_date >= DATE '2023-01-01' + 1;"
+          }
+        },
+        {
+          "title": "23. Find employees who joined before a specific date.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_23.sql",
+            "value": "SELECT * FROM employees WHERE hire_date < DATE '2023-01-01';"
+          }
+        },
+        {
+          "title": "24. Find employees who joined between two dates.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_24.sql",
+            "value": "-- Half-open range includes all of the last day.\nSELECT *\nFROM employees\nWHERE hire_date >= DATE '2022-01-01'\n  AND hire_date <  DATE '2023-12-31' + 1;"
+          }
+        },
+        {
+          "title": "25. Find employees who joined in the current year.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_25.sql",
+            "value": "SELECT *\nFROM employees\nWHERE hire_date >= TRUNC(SYSDATE, 'YYYY')\n  AND hire_date <  ADD_MONTHS(TRUNC(SYSDATE, 'YYYY'), 12);"
+          }
+        },
+        {
+          "title": "26. Find employees who joined in the current month.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_26.sql",
+            "value": "SELECT *\nFROM employees\nWHERE hire_date >= TRUNC(SYSDATE, 'MM')\n  AND hire_date <  ADD_MONTHS(TRUNC(SYSDATE, 'MM'), 1);"
+          }
+        },
+        {
+          "title": "27. Count the total number of employees.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_27.sql",
+            "value": "SELECT COUNT(*) AS total_employees FROM employees;"
+          }
+        },
+        {
+          "title": "28. Count employees whose salary is not NULL.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_28.sql",
+            "value": "SELECT COUNT(salary) AS with_salary FROM employees;"
+          }
+        },
+        {
+          "title": "29. Find the maximum employee salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_29.sql",
+            "value": "SELECT MAX(salary) AS max_salary FROM employees;"
+          }
+        },
+        {
+          "title": "30. Find the minimum employee salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_30.sql",
+            "value": "SELECT MIN(salary) AS min_salary FROM employees;"
+          }
+        },
+        {
+          "title": "31. Find the average employee salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_31.sql",
+            "value": "SELECT ROUND(AVG(salary), 2) AS avg_salary FROM employees;"
+          }
+        },
+        {
+          "title": "32. Find the total salary of all employees.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_32.sql",
+            "value": "SELECT SUM(salary) AS total_salary FROM employees;"
+          }
+        },
+        {
+          "title": "33. Count the number of distinct departments.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_33.sql",
+            "value": "SELECT COUNT(DISTINCT department_id) AS department_count FROM employees;"
+          }
+        },
+        {
+          "title": "34. Convert employee names to uppercase.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_34.sql",
+            "value": "SELECT UPPER(first_name) AS name_upper FROM employees;"
+          }
+        },
+        {
+          "title": "35. Convert employee names to lowercase.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_35.sql",
+            "value": "SELECT LOWER(first_name) AS name_lower FROM employees;"
+          }
+        },
+        {
+          "title": "36. Find the length of each employee name.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_36.sql",
+            "value": "SELECT first_name, LENGTH(first_name) AS name_length FROM employees;"
+          }
+        },
+        {
+          "title": "37. Extract the first three characters of employee names.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_37.sql",
+            "value": "SELECT first_name, SUBSTR(first_name, 1, 3) AS prefix FROM employees;"
+          }
+        },
+        {
+          "title": "38. Concatenate employee first names and last names.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_38.sql",
+            "value": "SELECT TRIM(first_name || ' ' || last_name) AS full_name FROM employees;"
+          }
+        },
+        {
+          "title": "39. Replace NULL salaries with zero.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_39.sql",
+            "value": "SELECT employee_id, NVL(salary, 0) AS salary FROM employees;"
+          }
+        },
+        {
+          "title": "40. Calculate the annual salary of each employee.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_40.sql",
+            "value": "SELECT employee_id, salary * 12 AS annual_salary FROM employees;"
+          }
+        }
+      ]
+    },
+    {
+      "id": "level-2",
+      "title": "Level 2: Easy to Intermediate",
+      "paragraphs": [],
+      "concepts": [
+        {
+          "title": "41. Find the second-highest distinct salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_41.sql",
+            "value": "SELECT MAX(salary) AS second_highest\nFROM employees\nWHERE salary < (SELECT MAX(salary) FROM employees);"
+          }
+        },
+        {
+          "title": "42. Find the third-highest distinct salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_42.sql",
+            "value": "SELECT salary\nFROM (SELECT DISTINCT salary FROM employees WHERE salary IS NOT NULL)\nORDER BY salary DESC\nOFFSET 2 ROWS FETCH NEXT 1 ROW ONLY;"
+          }
+        },
+        {
+          "title": "43. Find the Nth-highest distinct salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_43.sql",
+            "value": "SELECT DISTINCT salary\nFROM (\n  SELECT salary, DENSE_RANK() OVER (ORDER BY salary DESC) AS rnk\n  FROM employees\n  WHERE salary IS NOT NULL\n)\nWHERE rnk = :n;"
+          }
+        },
+        {
+          "title": "44. Find the second-lowest distinct salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_44.sql",
+            "value": "SELECT salary\nFROM (SELECT DISTINCT salary FROM employees WHERE salary IS NOT NULL)\nORDER BY salary\nOFFSET 1 ROW FETCH NEXT 1 ROW ONLY;"
+          }
+        },
+        {
+          "title": "45. Find the top five highest-paid employees.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_45.sql",
+            "value": "SELECT * FROM employees ORDER BY salary DESC NULLS LAST FETCH FIRST 5 ROWS ONLY;"
+          }
+        },
+        {
+          "title": "46. Find the bottom five lowest-paid employees.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_46.sql",
+            "value": "SELECT * FROM employees ORDER BY salary ASC NULLS LAST FETCH FIRST 5 ROWS ONLY;"
+          }
+        },
+        {
+          "title": "47. Find employees receiving the same salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_47.sql",
+            "value": "SELECT *\nFROM employees\nWHERE salary IN (\n  SELECT salary FROM employees GROUP BY salary HAVING COUNT(*) > 1\n)\nORDER BY salary;"
+          }
+        },
+        {
+          "title": "48. Find employees receiving unique salaries.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_48.sql",
+            "value": "SELECT *\nFROM employees\nWHERE salary IN (\n  SELECT salary FROM employees GROUP BY salary HAVING COUNT(*) = 1\n);"
+          }
+        },
+        {
+          "title": "49. Find duplicate employee names.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_49.sql",
+            "value": "SELECT first_name, last_name, COUNT(*) AS occurrences\nFROM employees\nGROUP BY first_name, last_name\nHAVING COUNT(*) > 1;"
+          }
+        },
+        {
+          "title": "50. Find duplicate records based on multiple columns.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_50.sql",
+            "value": "SELECT first_name, last_name, birth_date, COUNT(*) AS occurrences\nFROM employees\nGROUP BY first_name, last_name, birth_date\nHAVING COUNT(*) > 1;"
+          }
+        },
+        {
+          "title": "51. Delete duplicate records while retaining the oldest record.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_51.sql",
+            "value": "DELETE FROM employees\nWHERE ROWID IN (\n  SELECT rid FROM (\n    SELECT ROWID AS rid,\n           ROW_NUMBER() OVER (\n             PARTITION BY first_name, last_name, birth_date\n             ORDER BY hire_date, employee_id) AS rn\n    FROM employees\n  )\n  WHERE rn > 1\n);"
+          }
+        },
+        {
+          "title": "52. Delete duplicate records while retaining the latest record.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_52.sql",
+            "value": "DELETE FROM employees\nWHERE ROWID IN (\n  SELECT rid FROM (\n    SELECT ROWID AS rid,\n           ROW_NUMBER() OVER (\n             PARTITION BY first_name, last_name, birth_date\n             ORDER BY hire_date DESC, employee_id DESC) AS rn\n    FROM employees\n  )\n  WHERE rn > 1\n);"
+          }
+        },
+        {
+          "title": "53. Count the number of employees in each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_53.sql",
+            "value": "SELECT department_id, COUNT(*) AS employee_count\nFROM employees\nGROUP BY department_id;"
+          }
+        },
+        {
+          "title": "54. Calculate the average salary of each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_54.sql",
+            "value": "SELECT department_id, ROUND(AVG(salary), 2) AS avg_salary\nFROM employees\nGROUP BY department_id;"
+          }
+        },
+        {
+          "title": "55. Calculate the total salary of each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_55.sql",
+            "value": "SELECT department_id, SUM(salary) AS total_salary\nFROM employees\nGROUP BY department_id;"
+          }
+        },
+        {
+          "title": "56. Find the maximum salary in each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_56.sql",
+            "value": "SELECT department_id, MAX(salary) AS max_salary\nFROM employees\nGROUP BY department_id;"
+          }
+        },
+        {
+          "title": "57. Find the minimum salary in each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_57.sql",
+            "value": "SELECT department_id, MIN(salary) AS min_salary\nFROM employees\nGROUP BY department_id;"
+          }
+        },
+        {
+          "title": "58. Find departments having more than five employees.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_58.sql",
+            "value": "SELECT department_id, COUNT(*) AS employee_count\nFROM employees\nGROUP BY department_id\nHAVING COUNT(*) > 5;"
+          }
+        },
+        {
+          "title": "59. Find departments having an average salary greater than 50,000.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_59.sql",
+            "value": "SELECT department_id, AVG(salary) AS avg_salary\nFROM employees\nGROUP BY department_id\nHAVING AVG(salary) > 50000;"
+          }
+        },
+        {
+          "title": "60. Find the department with the highest average salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_60.sql",
+            "value": "SELECT department_id, AVG(salary) AS avg_salary\nFROM employees\nGROUP BY department_id\nORDER BY avg_salary DESC NULLS LAST\nFETCH FIRST 1 ROW WITH TIES;"
+          }
+        },
+        {
+          "title": "61. Find the department with the lowest average salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_61.sql",
+            "value": "SELECT department_id, AVG(salary) AS avg_salary\nFROM employees\nGROUP BY department_id\nORDER BY avg_salary ASC NULLS LAST\nFETCH FIRST 1 ROW WITH TIES;"
+          }
+        },
+        {
+          "title": "62. Find the department having the maximum number of employees.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_62.sql",
+            "value": "SELECT department_id, COUNT(*) AS employee_count\nFROM employees\nGROUP BY department_id\nORDER BY employee_count DESC\nFETCH FIRST 1 ROW WITH TIES;"
+          }
+        },
+        {
+          "title": "63. Find employees earning more than the company average salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_63.sql",
+            "value": "SELECT * FROM employees\nWHERE salary > (SELECT AVG(salary) FROM employees);"
+          }
+        },
+        {
+          "title": "64. Find employees earning less than the company average salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_64.sql",
+            "value": "SELECT * FROM employees\nWHERE salary < (SELECT AVG(salary) FROM employees);"
+          }
+        },
+        {
+          "title": "65. Find employees earning more than their department average salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_65.sql",
+            "value": "SELECT *\nFROM (\n  SELECT e.*, AVG(salary) OVER (PARTITION BY department_id) AS dept_avg\n  FROM employees e\n)\nWHERE salary > dept_avg;"
+          }
+        },
+        {
+          "title": "66. Find employees earning the highest salary in their department.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_66.sql",
+            "value": "SELECT *\nFROM (\n  SELECT e.*, MAX(salary) OVER (PARTITION BY department_id) AS dept_max\n  FROM employees e\n)\nWHERE salary = dept_max;"
+          }
+        },
+        {
+          "title": "67. Find employees earning the lowest salary in their department.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_67.sql",
+            "value": "SELECT *\nFROM (\n  SELECT e.*, MIN(salary) OVER (PARTITION BY department_id) AS dept_min\n  FROM employees e\n)\nWHERE salary = dept_min;"
+          }
+        },
+        {
+          "title": "68. Count male and female employees separately.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_68.sql",
+            "value": "SELECT gender, COUNT(*) AS employee_count\nFROM employees\nGROUP BY gender;"
+          }
+        },
+        {
+          "title": "69. Count male and female employees in each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_69.sql",
+            "value": "SELECT department_id,\n       COUNT(CASE WHEN gender = 'M' THEN 1 END) AS male_count,\n       COUNT(CASE WHEN gender = 'F' THEN 1 END) AS female_count\nFROM employees\nGROUP BY department_id;"
+          }
+        },
+        {
+          "title": "70. Categorize employees into different salary ranges using CASE.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_70.sql",
+            "value": "SELECT employee_id, salary,\n       CASE\n         WHEN salary IS NULL    THEN 'Unknown'\n         WHEN salary < 50000    THEN 'Low'\n         WHEN salary <= 100000  THEN 'Medium'\n         ELSE 'High'\n       END AS salary_band\nFROM employees;"
+          }
+        },
+        {
+          "title": "71. Categorize employees into different age groups.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_71.sql",
+            "value": "SELECT employee_id,\n       CASE\n         WHEN age < 25 THEN 'Under 25'\n         WHEN age < 35 THEN '25-34'\n         WHEN age < 45 THEN '35-44'\n         ELSE '45+'\n       END AS age_group\nFROM (\n  SELECT employee_id, FLOOR(MONTHS_BETWEEN(SYSDATE, birth_date) / 12) AS age\n  FROM employees\n);"
+          }
+        },
+        {
+          "title": "72. Calculate the percentage of employees in each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_72.sql",
+            "value": "SELECT department_id,\n       ROUND(100 * RATIO_TO_REPORT(COUNT(*)) OVER (), 2) AS pct\nFROM employees\nGROUP BY department_id;"
+          }
+        },
+        {
+          "title": "73. Find employees whose salaries are above the median salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_73.sql",
+            "value": "SELECT * FROM employees\nWHERE salary > (SELECT MEDIAN(salary) FROM employees);"
+          }
+        },
+        {
+          "title": "74. Calculate the difference between maximum and minimum salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_74.sql",
+            "value": "SELECT MAX(salary) - MIN(salary) AS salary_spread FROM employees;"
+          }
+        },
+        {
+          "title": "75. Calculate each employee's salary contribution percentage.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_75.sql",
+            "value": "SELECT employee_id, salary,\n       ROUND(100 * salary / NULLIF(SUM(salary) OVER (), 0), 2) AS contribution_pct\nFROM employees;"
+          }
+        },
+        {
+          "title": "76. Find employees who have completed five years of service.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_76.sql",
+            "value": "SELECT * FROM employees\nWHERE hire_date <= ADD_MONTHS(TRUNC(SYSDATE), -60);"
+          }
+        },
+        {
+          "title": "77. Calculate the experience of each employee in years and months.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_77.sql",
+            "value": "SELECT employee_id,\n       FLOOR(MONTHS_BETWEEN(SYSDATE, hire_date) / 12) AS years,\n       FLOOR(MOD(MONTHS_BETWEEN(SYSDATE, hire_date), 12)) AS months\nFROM employees;"
+          }
+        },
+        {
+          "title": "78. Find employees whose birthdays fall in the current month.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_78.sql",
+            "value": "SELECT * FROM employees\nWHERE EXTRACT(MONTH FROM birth_date) = EXTRACT(MONTH FROM SYSDATE);"
+          }
+        },
+        {
+          "title": "79. Find employees who joined on weekends.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_79.sql",
+            "value": "-- TRUNC(d, 'IW') is Monday, so offsets 5 and 6 are the weekend.\nSELECT * FROM employees\nWHERE TRUNC(hire_date) - TRUNC(hire_date, 'IW') >= 5;"
+          }
+        },
+        {
+          "title": "80. Find the number of employees who joined each year.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_80.sql",
+            "value": "SELECT EXTRACT(YEAR FROM hire_date) AS join_year, COUNT(*) AS joined\nFROM employees\nGROUP BY EXTRACT(YEAR FROM hire_date)\nORDER BY join_year;"
+          }
+        }
+      ]
+    },
+    {
+      "id": "level-3",
+      "title": "Level 3: Joins and Subqueries",
+      "paragraphs": [],
+      "concepts": [
+        {
+          "title": "81. Retrieve employee names along with their department names.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_81.sql",
+            "value": "SELECT e.first_name, d.department_name\nFROM employees e\nJOIN departments d ON d.department_id = e.department_id;"
+          }
+        },
+        {
+          "title": "82. Retrieve all employees, including those without a department.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_82.sql",
+            "value": "SELECT e.first_name, d.department_name\nFROM employees e\nLEFT JOIN departments d ON d.department_id = e.department_id;"
+          }
+        },
+        {
+          "title": "83. Retrieve all departments, including those without employees.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_83.sql",
+            "value": "SELECT d.department_name, e.first_name\nFROM departments d\nLEFT JOIN employees e ON e.department_id = d.department_id;"
+          }
+        },
+        {
+          "title": "84. Find employees who are not assigned to any department.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_84.sql",
+            "value": "SELECT * FROM employees WHERE department_id IS NULL;"
+          }
+        },
+        {
+          "title": "85. Find departments without any employees.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_85.sql",
+            "value": "SELECT d.*\nFROM departments d\nWHERE NOT EXISTS (\n  SELECT 1 FROM employees e WHERE e.department_id = d.department_id\n);"
+          }
+        },
+        {
+          "title": "86. Retrieve employees along with their manager names.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_86.sql",
+            "value": "SELECT e.first_name AS employee, m.first_name AS manager\nFROM employees e\nLEFT JOIN employees m ON m.employee_id = e.manager_id;"
+          }
+        },
+        {
+          "title": "87. Find employees who do not have managers.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_87.sql",
+            "value": "SELECT * FROM employees WHERE manager_id IS NULL;"
+          }
+        },
+        {
+          "title": "88. Find managers who have more than five direct reports.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_88.sql",
+            "value": "SELECT m.employee_id, m.first_name, COUNT(*) AS reports\nFROM employees e\nJOIN employees m ON m.employee_id = e.manager_id\nGROUP BY m.employee_id, m.first_name\nHAVING COUNT(*) > 5;"
+          }
+        },
+        {
+          "title": "89. Find employees earning more than their managers.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_89.sql",
+            "value": "SELECT e.*\nFROM employees e\nJOIN employees m ON m.employee_id = e.manager_id\nWHERE e.salary > m.salary;"
+          }
+        },
+        {
+          "title": "90. Find employees earning the same salary as their managers.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_90.sql",
+            "value": "SELECT e.*\nFROM employees e\nJOIN employees m ON m.employee_id = e.manager_id\nWHERE e.salary = m.salary;"
+          }
+        },
+        {
+          "title": "91. Find employees working in the same department as their managers.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_91.sql",
+            "value": "SELECT e.*\nFROM employees e\nJOIN employees m ON m.employee_id = e.manager_id\nWHERE e.department_id = m.department_id;"
+          }
+        },
+        {
+          "title": "92. Find employees working in different departments from their managers.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_92.sql",
+            "value": "SELECT e.*\nFROM employees e\nJOIN employees m ON m.employee_id = e.manager_id\nWHERE e.department_id <> m.department_id;"
+          }
+        },
+        {
+          "title": "93. Find pairs of employees working in the same department.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_93.sql",
+            "value": "SELECT a.employee_id, b.employee_id AS colleague_id, a.department_id\nFROM employees a\nJOIN employees b\n  ON b.department_id = a.department_id\n AND b.employee_id > a.employee_id;"
+          }
+        },
+        {
+          "title": "94. Find pairs of employees receiving the same salary.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_94.sql",
+            "value": "SELECT a.employee_id, b.employee_id AS other_id, a.salary\nFROM employees a\nJOIN employees b\n  ON b.salary = a.salary\n AND b.employee_id > a.employee_id;"
+          }
+        },
+        {
+          "title": "95. Retrieve customers along with their order details.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_95.sql",
+            "value": "SELECT c.customer_name, o.order_id, o.order_date, o.status,\n       p.product_name, i.quantity, i.unit_price\nFROM customers c\nJOIN orders o      ON o.customer_id = c.customer_id\nJOIN order_items i ON i.order_id = o.order_id\nJOIN products p    ON p.product_id = i.product_id;"
+          }
+        },
+        {
+          "title": "96. Find customers who have never placed an order.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_96.sql",
+            "value": "SELECT c.*\nFROM customers c\nWHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.customer_id);"
+          }
+        },
+        {
+          "title": "97. Find customers who have placed at least one order.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_97.sql",
+            "value": "SELECT c.*\nFROM customers c\nWHERE EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.customer_id);"
+          }
+        },
+        {
+          "title": "98. Find customers who have placed more than five orders.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_98.sql",
+            "value": "SELECT customer_id, COUNT(*) AS order_count\nFROM orders\nGROUP BY customer_id\nHAVING COUNT(*) > 5;"
+          }
+        },
+        {
+          "title": "99. Find products that have never been ordered.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_99.sql",
+            "value": "SELECT p.*\nFROM products p\nWHERE NOT EXISTS (SELECT 1 FROM order_items i WHERE i.product_id = p.product_id);"
+          }
+        },
+        {
+          "title": "100. Find products ordered by every customer.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_100.sql",
+            "value": "SELECT i.product_id\nFROM order_items i\nJOIN orders o ON o.order_id = i.order_id\nGROUP BY i.product_id\nHAVING COUNT(DISTINCT o.customer_id) = (SELECT COUNT(*) FROM customers);"
+          }
+        },
+        {
+          "title": "101. Find customers who purchased every product.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_101.sql",
+            "value": "SELECT o.customer_id\nFROM orders o\nJOIN order_items i ON i.order_id = o.order_id\nGROUP BY o.customer_id\nHAVING COUNT(DISTINCT i.product_id) = (SELECT COUNT(*) FROM products);"
+          }
+        },
+        {
+          "title": "102. Find customers who purchased both Product A and Product B.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_102.sql",
+            "value": "SELECT o.customer_id\nFROM orders o\nJOIN order_items i ON i.order_id = o.order_id\nJOIN products p    ON p.product_id = i.product_id\nWHERE p.product_name IN ('Product A', 'Product B')\nGROUP BY o.customer_id\nHAVING COUNT(DISTINCT p.product_name) = 2;"
+          }
+        },
+        {
+          "title": "103. Find customers who purchased Product A but not Product B.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_103.sql",
+            "value": "SELECT o.customer_id\nFROM orders o\nJOIN order_items i ON i.order_id = o.order_id\nJOIN products p    ON p.product_id = i.product_id\nGROUP BY o.customer_id\nHAVING COUNT(CASE WHEN p.product_name = 'Product A' THEN 1 END) > 0\n   AND COUNT(CASE WHEN p.product_name = 'Product B' THEN 1 END) = 0;"
+          }
+        },
+        {
+          "title": "104. Find orders containing more than three different products.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_104.sql",
+            "value": "SELECT order_id, COUNT(DISTINCT product_id) AS product_count\nFROM order_items\nGROUP BY order_id\nHAVING COUNT(DISTINCT product_id) > 3;"
+          }
+        },
+        {
+          "title": "105. Calculate the total amount spent by each customer.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_105.sql",
+            "value": "SELECT customer_id, SUM(total_amount) AS total_spent\nFROM order_totals\nWHERE status <> 'CANCELLED'\nGROUP BY customer_id;"
+          }
+        },
+        {
+          "title": "106. Find the highest-spending customer.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_106.sql",
+            "value": "SELECT customer_id, SUM(total_amount) AS total_spent\nFROM order_totals\nWHERE status <> 'CANCELLED'\nGROUP BY customer_id\nORDER BY total_spent DESC\nFETCH FIRST 1 ROW WITH TIES;"
+          }
+        },
+        {
+          "title": "107. Find the second-highest-spending customer.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_107.sql",
+            "value": "SELECT customer_id, total_spent\nFROM (\n  SELECT customer_id, SUM(total_amount) AS total_spent,\n         DENSE_RANK() OVER (ORDER BY SUM(total_amount) DESC) AS rnk\n  FROM order_totals\n  WHERE status <> 'CANCELLED'\n  GROUP BY customer_id\n)\nWHERE rnk = 2;"
+          }
+        },
+        {
+          "title": "108. Find customers whose spending exceeds the average customer spending.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_108.sql",
+            "value": "WITH spend AS (\n  SELECT customer_id, SUM(total_amount) AS total_spent\n  FROM order_totals\n  WHERE status <> 'CANCELLED'\n  GROUP BY customer_id\n)\nSELECT * FROM spend\nWHERE total_spent > (SELECT AVG(total_spent) FROM spend);"
+          }
+        },
+        {
+          "title": "109. Find employees whose salary exceeds every employee in another department.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_109.sql",
+            "value": "SELECT * FROM employees\nWHERE salary > ALL (\n  SELECT salary FROM employees\n  WHERE department_id = :other_department AND salary IS NOT NULL\n);"
+          }
+        },
+        {
+          "title": "110. Find employees whose salary exceeds at least one employee in another department.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_110.sql",
+            "value": "SELECT * FROM employees\nWHERE department_id <> :other_department\n  AND salary > ANY (\n    SELECT salary FROM employees WHERE department_id = :other_department\n  );"
+          }
+        },
+        {
+          "title": "111. Find common records between two tables.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_111.sql",
+            "value": "SELECT employee_id, first_name, salary FROM employees\nINTERSECT\nSELECT employee_id, first_name, salary FROM staging_employees;"
+          }
+        },
+        {
+          "title": "112. Find records present in the first table but not in the second.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_112.sql",
+            "value": "SELECT employee_id, first_name, salary FROM employees\nMINUS\nSELECT employee_id, first_name, salary FROM staging_employees;"
+          }
+        },
+        {
+          "title": "113. Find records present in either table but not both.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_113.sql",
+            "value": "(SELECT employee_id, first_name, salary FROM employees\n MINUS\n SELECT employee_id, first_name, salary FROM staging_employees)\nUNION ALL\n(SELECT employee_id, first_name, salary FROM staging_employees\n MINUS\n SELECT employee_id, first_name, salary FROM employees);"
+          }
+        },
+        {
+          "title": "114. Merge records from two tables without duplicates.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_114.sql",
+            "value": "SELECT employee_id, first_name, salary FROM employees\nUNION\nSELECT employee_id, first_name, salary FROM staging_employees;"
+          }
+        },
+        {
+          "title": "115. Merge records from two tables while retaining duplicates.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_115.sql",
+            "value": "SELECT employee_id, first_name, salary FROM employees\nUNION ALL\nSELECT employee_id, first_name, salary FROM staging_employees;"
+          }
+        },
+        {
+          "title": "116. Find mismatched records between two tables based on their IDs.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_116.sql",
+            "value": "SELECT NVL(e.employee_id, s.employee_id) AS employee_id,\n       CASE WHEN s.employee_id IS NULL THEN 'ONLY IN EMPLOYEES'\n            ELSE 'ONLY IN STAGING' END AS mismatch\nFROM employees e\nFULL OUTER JOIN staging_employees s ON s.employee_id = e.employee_id\nWHERE e.employee_id IS NULL OR s.employee_id IS NULL;"
+          }
+        },
+        {
+          "title": "117. Find records having the same ID but different column values across two tables.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_117.sql",
+            "value": "-- DECODE treats two NULLs as equal.\nSELECT e.employee_id, e.salary AS current_salary, s.salary AS staged_salary\nFROM employees e\nJOIN staging_employees s ON s.employee_id = e.employee_id\nWHERE DECODE(e.first_name, s.first_name, 0, 1) = 1\n   OR DECODE(e.salary, s.salary, 0, 1) = 1\n   OR DECODE(e.department_id, s.department_id, 0, 1) = 1;"
+          }
+        },
+        {
+          "title": "118. Find the latest order placed by each customer.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_118.sql",
+            "value": "SELECT *\nFROM (\n  SELECT o.*, ROW_NUMBER() OVER (\n           PARTITION BY customer_id ORDER BY order_date DESC, order_id DESC) AS rn\n  FROM orders o\n)\nWHERE rn = 1;"
+          }
+        },
+        {
+          "title": "119. Find the first order placed by each customer.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_119.sql",
+            "value": "SELECT *\nFROM (\n  SELECT o.*, ROW_NUMBER() OVER (\n           PARTITION BY customer_id ORDER BY order_date, order_id) AS rn\n  FROM orders o\n)\nWHERE rn = 1;"
+          }
+        },
+        {
+          "title": "120. Find customers whose latest order was cancelled.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_120.sql",
+            "value": "SELECT customer_id, order_id, order_date\nFROM (\n  SELECT o.*, ROW_NUMBER() OVER (\n           PARTITION BY customer_id ORDER BY order_date DESC, order_id DESC) AS rn\n  FROM orders o\n)\nWHERE rn = 1 AND status = 'CANCELLED';"
+          }
+        }
+      ]
+    },
+    {
+      "id": "level-4",
+      "title": "Level 4: Window Functions and CTEs",
+      "paragraphs": [],
+      "concepts": [
+        {
+          "title": "121. Assign a unique sequential number to each employee using ROW_NUMBER().",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_121.sql",
+            "value": "SELECT e.*, ROW_NUMBER() OVER (ORDER BY employee_id) AS row_num\nFROM employees e;"
+          }
+        },
+        {
+          "title": "122. Rank employees based on salary using RANK().",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_122.sql",
+            "value": "SELECT employee_id, salary,\n       RANK() OVER (ORDER BY salary DESC NULLS LAST) AS rnk\nFROM employees;"
+          }
+        },
+        {
+          "title": "123. Rank employees based on salary using DENSE_RANK().",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_123.sql",
+            "value": "SELECT employee_id, salary,\n       DENSE_RANK() OVER (ORDER BY salary DESC NULLS LAST) AS dense_rnk\nFROM employees;"
+          }
+        },
+        {
+          "title": "124. Rank employees within each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_124.sql",
+            "value": "SELECT employee_id, department_id, salary,\n       DENSE_RANK() OVER (\n         PARTITION BY department_id ORDER BY salary DESC NULLS LAST) AS dept_rank\nFROM employees;"
+          }
+        },
+        {
+          "title": "125. Find the top three highest-paid employees in each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_125.sql",
+            "value": "-- ROW_NUMBER returns at most three people; use DENSE_RANK to keep ties.\nSELECT *\nFROM (\n  SELECT e.*, ROW_NUMBER() OVER (\n           PARTITION BY department_id\n           ORDER BY salary DESC NULLS LAST, employee_id) AS rn\n  FROM employees e\n)\nWHERE rn <= 3;"
+          }
+        },
+        {
+          "title": "126. Find employees receiving the second-highest distinct salary in each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_126.sql",
+            "value": "SELECT *\nFROM (\n  SELECT e.*, DENSE_RANK() OVER (\n           PARTITION BY department_id ORDER BY salary DESC) AS rnk\n  FROM employees e\n  WHERE salary IS NOT NULL\n)\nWHERE rnk = 2;"
+          }
+        },
+        {
+          "title": "127. Find employees receiving the Nth-highest distinct salary in each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_127.sql",
+            "value": "SELECT *\nFROM (\n  SELECT e.*, DENSE_RANK() OVER (\n           PARTITION BY department_id ORDER BY salary DESC) AS rnk\n  FROM employees e\n  WHERE salary IS NOT NULL\n)\nWHERE rnk = :n;"
+          }
+        },
+        {
+          "title": "128. Find the latest record for each employee.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_128.sql",
+            "value": "SELECT *\nFROM (\n  SELECT h.*, ROW_NUMBER() OVER (\n           PARTITION BY employee_id\n           ORDER BY changed_at DESC, history_id DESC) AS rn\n  FROM employee_history h\n)\nWHERE rn = 1;"
+          }
+        },
+        {
+          "title": "129. Find the first record for each employee.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_129.sql",
+            "value": "SELECT *\nFROM (\n  SELECT h.*, ROW_NUMBER() OVER (\n           PARTITION BY employee_id ORDER BY changed_at, history_id) AS rn\n  FROM employee_history h\n)\nWHERE rn = 1;"
+          }
+        },
+        {
+          "title": "130. Find the latest two records for each employee.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_130.sql",
+            "value": "SELECT *\nFROM (\n  SELECT h.*, ROW_NUMBER() OVER (\n           PARTITION BY employee_id\n           ORDER BY changed_at DESC, history_id DESC) AS rn\n  FROM employee_history h\n)\nWHERE rn <= 2;"
+          }
+        },
+        {
+          "title": "131. Calculate the running total of employee salaries.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_131.sql",
+            "value": "SELECT employee_id, salary,\n       SUM(salary) OVER (\n         ORDER BY employee_id ROWS UNBOUNDED PRECEDING) AS running_total\nFROM employees;"
+          }
+        },
+        {
+          "title": "132. Calculate the running total of salaries within each department.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_132.sql",
+            "value": "SELECT department_id, employee_id, salary,\n       SUM(salary) OVER (\n         PARTITION BY department_id\n         ORDER BY employee_id ROWS UNBOUNDED PRECEDING) AS running_total\nFROM employees;"
+          }
+        },
+        {
+          "title": "133. Calculate the cumulative daily sales amount.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_133.sql",
+            "value": "SELECT TRUNC(sale_date) AS sale_day,\n       SUM(amount) AS daily_total,\n       SUM(SUM(amount)) OVER (ORDER BY TRUNC(sale_date)) AS cumulative_total\nFROM sales\nGROUP BY TRUNC(sale_date)\nORDER BY sale_day;"
+          }
+        },
+        {
+          "title": "134. Calculate the seven-day moving average of sales.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_134.sql",
+            "value": "-- RANGE uses calendar days, so missing days do not widen the window.\n-- This averages the days that have sales.\nSELECT sale_day, daily_total,\n       AVG(daily_total) OVER (\n         ORDER BY sale_day\n         RANGE BETWEEN INTERVAL '6' DAY PRECEDING AND CURRENT ROW) AS avg_7d\nFROM (\n  SELECT TRUNC(sale_date) AS sale_day, SUM(amount) AS daily_total\n  FROM sales\n  GROUP BY TRUNC(sale_date)\n);"
+          }
+        },
+        {
+          "title": "135. Calculate the 30-day moving average of sales.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_135.sql",
+            "value": "SELECT sale_day, daily_total,\n       AVG(daily_total) OVER (\n         ORDER BY sale_day\n         RANGE BETWEEN INTERVAL '29' DAY PRECEDING AND CURRENT ROW) AS avg_30d\nFROM (\n  SELECT TRUNC(sale_date) AS sale_day, SUM(amount) AS daily_total\n  FROM sales\n  GROUP BY TRUNC(sale_date)\n);"
+          }
+        },
+        {
+          "title": "136. Retrieve the previous transaction amount using LAG().",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_136.sql",
+            "value": "SELECT customer_id, txn_time, amount,\n       LAG(amount) OVER (PARTITION BY customer_id ORDER BY txn_time, txn_id) AS previous_amount\nFROM transactions;"
+          }
+        },
+        {
+          "title": "137. Retrieve the next transaction amount using LEAD().",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_137.sql",
+            "value": "SELECT customer_id, txn_time, amount,\n       LEAD(amount) OVER (PARTITION BY customer_id ORDER BY txn_time, txn_id) AS next_amount\nFROM transactions;"
+          }
+        },
+        {
+          "title": "138. Calculate the difference between current and previous transaction amounts.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_138.sql",
+            "value": "SELECT customer_id, txn_time, amount,\n       amount - LAG(amount) OVER (\n         PARTITION BY customer_id ORDER BY txn_time, txn_id) AS difference\nFROM transactions;"
+          }
+        },
+        {
+          "title": "139. Identify records where a column value changed compared with the previous record.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_139.sql",
+            "value": "SELECT *\nFROM (\n  SELECT h.*,\n         LAG(salary) OVER (PARTITION BY employee_id ORDER BY changed_at) AS old_salary,\n         ROW_NUMBER() OVER (PARTITION BY employee_id ORDER BY changed_at) AS rn\n  FROM employee_history h\n)\nWHERE rn > 1 AND DECODE(salary, old_salary, 0, 1) = 1;"
+          }
+        },
+        {
+          "title": "140. Identify records where multiple column values changed compared with the previous record.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_140.sql",
+            "value": "SELECT *\nFROM (\n  SELECT h.*,\n         LAG(salary) OVER (PARTITION BY employee_id ORDER BY changed_at) AS old_salary,\n         LAG(department_id) OVER (PARTITION BY employee_id ORDER BY changed_at) AS old_dept,\n         ROW_NUMBER() OVER (PARTITION BY employee_id ORDER BY changed_at) AS rn\n  FROM employee_history h\n)\nWHERE rn > 1\n  AND (DECODE(salary, old_salary, 0, 1) = 1\n    OR DECODE(department_id, old_dept, 0, 1) = 1);"
+          }
+        },
+        {
+          "title": "141. Calculate month-over-month revenue growth.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_141.sql",
+            "value": "-- Assumes every month has data; join to a calendar if months can be missing.\nWITH monthly AS (\n  SELECT TRUNC(order_date, 'MM') AS mon, SUM(total_amount) AS revenue\n  FROM order_totals\n  WHERE status = 'DELIVERED'\n  GROUP BY TRUNC(order_date, 'MM')\n)\nSELECT mon, revenue,\n       ROUND(100 * (revenue - LAG(revenue) OVER (ORDER BY mon))\n             / NULLIF(LAG(revenue) OVER (ORDER BY mon), 0), 2) AS mom_pct\nFROM monthly\nORDER BY mon;"
+          }
+        },
+        {
+          "title": "142. Calculate year-over-year revenue growth.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_142.sql",
+            "value": "WITH yearly AS (\n  SELECT EXTRACT(YEAR FROM order_date) AS yr, SUM(total_amount) AS revenue\n  FROM order_totals\n  WHERE status = 'DELIVERED'\n  GROUP BY EXTRACT(YEAR FROM order_date)\n)\nSELECT c.yr, c.revenue,\n       ROUND(100 * (c.revenue - p.revenue) / NULLIF(p.revenue, 0), 2) AS yoy_pct\nFROM yearly c\nLEFT JOIN yearly p ON p.yr = c.yr - 1\nORDER BY c.yr;"
+          }
+        },
+        {
+          "title": "143. Calculate the percentage difference between consecutive records.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_143.sql",
+            "value": "SELECT txn_id, amount,\n       ROUND(100 * (amount - LAG(amount) OVER (ORDER BY txn_time, txn_id))\n             / NULLIF(LAG(amount) OVER (ORDER BY txn_time, txn_id), 0), 2) AS pct_change\nFROM transactions;"
+          }
+        },
+        {
+          "title": "144. Find employees belonging to the top 10 percent of salaries.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_144.sql",
+            "value": "SELECT *\nFROM (\n  SELECT e.*, CUME_DIST() OVER (ORDER BY salary DESC) AS position\n  FROM employees e\n  WHERE salary IS NOT NULL\n)\nWHERE position <= 0.10;"
+          }
+        },
+        {
+          "title": "145. Divide employees into four salary quartiles using NTILE().",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_145.sql",
+            "value": "SELECT employee_id, salary,\n       NTILE(4) OVER (ORDER BY salary) AS quartile\nFROM employees\nWHERE salary IS NOT NULL;"
+          }
+        },
+        {
+          "title": "146. Calculate the median salary using window or analytical functions.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_146.sql",
+            "value": "SELECT DISTINCT\n       PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY salary) OVER () AS median_salary\nFROM employees;"
+          }
+        },
+        {
+          "title": "147. Find the first and last transaction amount for each customer.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_147.sql",
+            "value": "SELECT customer_id,\n       MIN(amount) KEEP (DENSE_RANK FIRST ORDER BY txn_time, txn_id) AS first_amount,\n       MIN(amount) KEEP (DENSE_RANK LAST ORDER BY txn_time, txn_id) AS last_amount\nFROM transactions\nGROUP BY customer_id;"
+          }
+        },
+        {
+          "title": "148. Find the longest consecutive sequence of employee attendance.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_148.sql",
+            "value": "-- One row per employee per date. Consecutive calendar days.\nWITH present AS (\n  SELECT employee_id, work_date,\n         work_date - ROW_NUMBER() OVER (\n           PARTITION BY employee_id ORDER BY work_date) AS grp\n  FROM attendance\n  WHERE status = 'P'\n)\nSELECT employee_id, MIN(work_date) AS start_date,\n       MAX(work_date) AS end_date, COUNT(*) AS days\nFROM present\nGROUP BY employee_id, grp\nORDER BY days DESC\nFETCH FIRST 1 ROW WITH TIES;"
+          }
+        },
+        {
+          "title": "149. Generate numbers from 1 to 100 using a recursive CTE.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_149.sql",
+            "value": "WITH numbers (n) AS (\n  SELECT 1 FROM dual\n  UNION ALL\n  SELECT n + 1 FROM numbers WHERE n < 100\n)\nSELECT n FROM numbers;"
+          }
+        },
+        {
+          "title": "150. Retrieve the complete employee-manager hierarchy using a recursive query.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_150.sql",
+            "value": "WITH hierarchy (employee_id, first_name, manager_id, depth, path) AS (\n  SELECT employee_id, first_name, manager_id, 1,\n         CAST(first_name AS VARCHAR2(4000))\n  FROM employees\n  WHERE manager_id IS NULL\n  UNION ALL\n  SELECT e.employee_id, e.first_name, e.manager_id, h.depth + 1,\n         h.path || ' > ' || e.first_name\n  FROM employees e\n  JOIN hierarchy h ON e.manager_id = h.employee_id\n)\nSELECT * FROM hierarchy ORDER BY path;"
+          }
+        }
+      ]
+    },
+    {
+      "id": "level-5",
+      "title": "Level 5: Real-World Business and Spring Boot SQL",
+      "paragraphs": [],
+      "concepts": [
+        {
+          "title": "151. Calculate total revenue for each day.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_151.sql",
+            "value": "SELECT TRUNC(order_date) AS day, SUM(total_amount) AS revenue\nFROM order_totals\nWHERE status = 'DELIVERED'\nGROUP BY TRUNC(order_date)\nORDER BY day;"
+          }
+        },
+        {
+          "title": "152. Calculate total revenue for each week.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_152.sql",
+            "value": "SELECT TRUNC(order_date, 'IW') AS week_start, SUM(total_amount) AS revenue\nFROM order_totals\nWHERE status = 'DELIVERED'\nGROUP BY TRUNC(order_date, 'IW')\nORDER BY week_start;"
+          }
+        },
+        {
+          "title": "153. Calculate total revenue for each month.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_153.sql",
+            "value": "SELECT TRUNC(order_date, 'MM') AS mon, SUM(total_amount) AS revenue\nFROM order_totals\nWHERE status = 'DELIVERED'\nGROUP BY TRUNC(order_date, 'MM')\nORDER BY mon;"
+          }
+        },
+        {
+          "title": "154. Calculate total revenue for each quarter.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_154.sql",
+            "value": "SELECT TRUNC(order_date, 'Q') AS quarter_start, SUM(total_amount) AS revenue\nFROM order_totals\nWHERE status = 'DELIVERED'\nGROUP BY TRUNC(order_date, 'Q')\nORDER BY quarter_start;"
+          }
+        },
+        {
+          "title": "155. Calculate total revenue for each financial year.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_155.sql",
+            "value": "-- April to March financial year (India).\nSELECT EXTRACT(YEAR FROM ADD_MONTHS(order_date, -3)) AS fy_start_year,\n       SUM(total_amount) AS revenue\nFROM order_totals\nWHERE status = 'DELIVERED'\nGROUP BY EXTRACT(YEAR FROM ADD_MONTHS(order_date, -3))\nORDER BY fy_start_year;"
+          }
+        },
+        {
+          "title": "156. Find the top five best-selling products.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_156.sql",
+            "value": "SELECT i.product_id, SUM(i.quantity) AS units\nFROM order_items i\nJOIN orders o ON o.order_id = i.order_id\nWHERE o.status = 'DELIVERED'\nGROUP BY i.product_id\nORDER BY units DESC\nFETCH FIRST 5 ROWS ONLY;"
+          }
+        },
+        {
+          "title": "157. Find the top three best-selling products in each category.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_157.sql",
+            "value": "SELECT category, product_id, units\nFROM (\n  SELECT p.category, p.product_id, SUM(i.quantity) AS units,\n         ROW_NUMBER() OVER (\n           PARTITION BY p.category\n           ORDER BY SUM(i.quantity) DESC, p.product_id) AS rn\n  FROM order_items i\n  JOIN orders o   ON o.order_id = i.order_id\n  JOIN products p ON p.product_id = i.product_id\n  WHERE o.status = 'DELIVERED'\n  GROUP BY p.category, p.product_id\n)\nWHERE rn <= 3;"
+          }
+        },
+        {
+          "title": "158. Find products whose sales decreased compared with the previous month.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_158.sql",
+            "value": "-- Compares the last complete month with the one before; no sales counts as zero.\nWITH sold AS (\n  SELECT i.product_id,\n         SUM(CASE WHEN o.order_date >= ADD_MONTHS(TRUNC(SYSDATE, 'MM'), -1)\n                  THEN i.quantity ELSE 0 END) AS last_month,\n         SUM(CASE WHEN o.order_date < ADD_MONTHS(TRUNC(SYSDATE, 'MM'), -1)\n                  THEN i.quantity ELSE 0 END) AS month_before\n  FROM order_items i\n  JOIN orders o ON o.order_id = i.order_id\n  WHERE o.status = 'DELIVERED'\n    AND o.order_date >= ADD_MONTHS(TRUNC(SYSDATE, 'MM'), -2)\n    AND o.order_date <  TRUNC(SYSDATE, 'MM')\n  GROUP BY i.product_id\n)\nSELECT * FROM sold WHERE last_month < month_before;"
+          }
+        },
+        {
+          "title": "159. Find products whose sales increased for three consecutive months.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_159.sql",
+            "value": "-- Three increases in a row, which needs four consecutive months of sales.\nWITH monthly AS (\n  SELECT i.product_id, TRUNC(o.order_date, 'MM') AS mon, SUM(i.quantity) AS units\n  FROM order_items i\n  JOIN orders o ON o.order_id = i.order_id\n  WHERE o.status = 'DELIVERED'\n  GROUP BY i.product_id, TRUNC(o.order_date, 'MM')\n), trend AS (\n  SELECT m.*,\n         LAG(units, 1) OVER (PARTITION BY product_id ORDER BY mon) AS u1,\n         LAG(units, 2) OVER (PARTITION BY product_id ORDER BY mon) AS u2,\n         LAG(units, 3) OVER (PARTITION BY product_id ORDER BY mon) AS u3,\n         LAG(mon, 3)   OVER (PARTITION BY product_id ORDER BY mon) AS m3\n  FROM monthly m\n)\nSELECT DISTINCT product_id\nFROM trend\nWHERE units > u1 AND u1 > u2 AND u2 > u3\n  AND m3 = ADD_MONTHS(mon, -3);"
+          }
+        },
+        {
+          "title": "160. Calculate the total inventory value for each warehouse.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_160.sql",
+            "value": "SELECT i.warehouse_id, SUM(i.quantity * p.price) AS inventory_value\nFROM inventory i\nJOIN products p ON p.product_id = i.product_id\nGROUP BY i.warehouse_id;"
+          }
+        },
+        {
+          "title": "161. Find products whose inventory is below the minimum threshold.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_161.sql",
+            "value": "SELECT * FROM inventory WHERE quantity < min_quantity;"
+          }
+        },
+        {
+          "title": "162. Find products that have been out of stock for more than seven days.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_162.sql",
+            "value": "SELECT * FROM inventory\nWHERE quantity = 0\n  AND out_of_stock_since < SYSDATE - 7;"
+          }
+        },
+        {
+          "title": "163. Find customers who have not placed an order in the last 90 days.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_163.sql",
+            "value": "-- Includes customers who never ordered.\nSELECT c.*\nFROM customers c\nWHERE NOT EXISTS (\n  SELECT 1 FROM orders o\n  WHERE o.customer_id = c.customer_id\n    AND o.order_date >= TRUNC(SYSDATE) - 90\n);"
+          }
+        },
+        {
+          "title": "164. Find customers who place orders every month.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_164.sql",
+            "value": "-- Every month in the last 12 complete months.\nSELECT customer_id\nFROM orders\nWHERE order_date >= ADD_MONTHS(TRUNC(SYSDATE, 'MM'), -12)\n  AND order_date <  TRUNC(SYSDATE, 'MM')\nGROUP BY customer_id\nHAVING COUNT(DISTINCT TRUNC(order_date, 'MM')) = 12;"
+          }
+        },
+        {
+          "title": "165. Find repeat customers and first-time customers.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_165.sql",
+            "value": "SELECT customer_id,\n       CASE WHEN COUNT(*) = 1 THEN 'First-time' ELSE 'Repeat' END AS customer_type\nFROM orders\nWHERE status <> 'CANCELLED'\nGROUP BY customer_id;"
+          }
+        },
+        {
+          "title": "166. Calculate the customer retention rate for each month.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_166.sql",
+            "value": "-- Share of the previous month's customers who ordered again this month.\nWITH active AS (\n  SELECT DISTINCT customer_id, TRUNC(order_date, 'MM') AS mon\n  FROM orders\n  WHERE status <> 'CANCELLED'\n)\nSELECT ADD_MONTHS(p.mon, 1) AS mon,\n       ROUND(100 * COUNT(c.customer_id) / COUNT(*), 2) AS retention_pct\nFROM active p\nLEFT JOIN active c\n  ON c.customer_id = p.customer_id\n AND c.mon = ADD_MONTHS(p.mon, 1)\nWHERE ADD_MONTHS(p.mon, 1) <= TRUNC(SYSDATE, 'MM')\nGROUP BY p.mon\nORDER BY mon;"
+          }
+        },
+        {
+          "title": "167. Calculate the customer churn rate for each month.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_167.sql",
+            "value": "WITH active AS (\n  SELECT DISTINCT customer_id, TRUNC(order_date, 'MM') AS mon\n  FROM orders\n  WHERE status <> 'CANCELLED'\n)\nSELECT ADD_MONTHS(p.mon, 1) AS mon,\n       ROUND(100 * (COUNT(*) - COUNT(c.customer_id)) / COUNT(*), 2) AS churn_pct\nFROM active p\nLEFT JOIN active c\n  ON c.customer_id = p.customer_id\n AND c.mon = ADD_MONTHS(p.mon, 1)\nWHERE ADD_MONTHS(p.mon, 1) < TRUNC(SYSDATE, 'MM')\nGROUP BY p.mon\nORDER BY mon;"
+          }
+        },
+        {
+          "title": "168. Calculate the average order value for each customer.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_168.sql",
+            "value": "SELECT customer_id, ROUND(AVG(total_amount), 2) AS avg_order_value\nFROM order_totals\nWHERE status <> 'CANCELLED'\nGROUP BY customer_id;"
+          }
+        },
+        {
+          "title": "169. Calculate the percentage of cancelled orders.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_169.sql",
+            "value": "SELECT ROUND(100 * COUNT(CASE WHEN status = 'CANCELLED' THEN 1 END)\n             / NULLIF(COUNT(*), 0), 2) AS cancelled_pct\nFROM orders;"
+          }
+        },
+        {
+          "title": "170. Calculate the percentage of successfully delivered orders.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_170.sql",
+            "value": "SELECT ROUND(100 * COUNT(CASE WHEN status = 'DELIVERED' THEN 1 END)\n             / NULLIF(COUNT(*), 0), 2) AS delivered_pct\nFROM orders;"
+          }
+        },
+        {
+          "title": "171. Retrieve paginated records using OFFSET and FETCH.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_171.sql",
+            "value": "SELECT *\nFROM employees\nORDER BY employee_id\nOFFSET :page * :page_size ROWS FETCH NEXT :page_size ROWS ONLY;"
+          }
+        },
+        {
+          "title": "172. Implement keyset pagination using employee ID.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_172.sql",
+            "value": "SELECT *\nFROM employees\nWHERE employee_id > :last_seen_id\nORDER BY employee_id\nFETCH NEXT :page_size ROWS ONLY;"
+          }
+        },
+        {
+          "title": "173. Implement pagination with dynamic sorting.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_173.sql",
+            "value": "-- CASE allow-lists the sortable columns; no string concatenation.\nSELECT *\nFROM employees\nORDER BY\n  CASE WHEN :sort = 'salary' AND :dir = 'asc'  THEN salary END ASC,\n  CASE WHEN :sort = 'salary' AND :dir = 'desc' THEN salary END DESC,\n  CASE WHEN :sort = 'name'   AND :dir = 'asc'  THEN first_name END ASC,\n  CASE WHEN :sort = 'name'   AND :dir = 'desc' THEN first_name END DESC,\n  employee_id\nOFFSET :row_offset ROWS FETCH NEXT :page_size ROWS ONLY;"
+          }
+        },
+        {
+          "title": "174. Filter records based on multiple optional request parameters.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_174.sql",
+            "value": "-- For large tables, build only the needed predicates (with binds) in the application.\nSELECT *\nFROM employees\nWHERE (:department_id IS NULL OR department_id = :department_id)\n  AND (:min_salary IS NULL OR salary >= :min_salary)\n  AND (:name IS NULL OR LOWER(first_name) LIKE LOWER(:name) || '%');"
+          }
+        },
+        {
+          "title": "175. Implement a case-insensitive search across multiple columns.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_175.sql",
+            "value": "SELECT *\nFROM customers\nWHERE LOWER(customer_name) LIKE '%' || LOWER(:term) || '%'\n   OR LOWER(email)         LIKE '%' || LOWER(:term) || '%'\n   OR LOWER(city)          LIKE '%' || LOWER(:term) || '%';"
+          }
+        },
+        {
+          "title": "176. Insert records only when they do not already exist.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_176.sql",
+            "value": "-- A unique constraint on email is still needed to be safe under concurrency.\nINSERT INTO customers (customer_id, customer_name, email, city)\nSELECT :id, :name, :email, :city\nFROM dual\nWHERE NOT EXISTS (SELECT 1 FROM customers WHERE email = :email);"
+          }
+        },
+        {
+          "title": "177. Update existing records or insert new records using MERGE.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_177.sql",
+            "value": "MERGE INTO employees t\nUSING staging_employees s\nON (t.employee_id = s.employee_id)\nWHEN MATCHED THEN UPDATE SET\n  t.first_name = s.first_name,\n  t.salary = s.salary,\n  t.department_id = s.department_id\nWHEN NOT MATCHED THEN\n  INSERT (employee_id, first_name, last_name, hire_date, salary, department_id)\n  VALUES (s.employee_id, s.first_name, s.last_name, s.hire_date,\n          s.salary, s.department_id);"
+          }
+        },
+        {
+          "title": "178. Identify records that need to be inserted, updated or deleted by comparing two tables.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_178.sql",
+            "value": "SELECT NVL(s.employee_id, t.employee_id) AS employee_id,\n       CASE\n         WHEN t.employee_id IS NULL THEN 'INSERT'\n         WHEN s.employee_id IS NULL THEN 'DELETE'\n         ELSE 'UPDATE'\n       END AS action\nFROM staging_employees s\nFULL OUTER JOIN employees t ON t.employee_id = s.employee_id\nWHERE t.employee_id IS NULL\n   OR s.employee_id IS NULL\n   OR DECODE(s.first_name, t.first_name, 0, 1) = 1\n   OR DECODE(s.salary, t.salary, 0, 1) = 1\n   OR DECODE(s.department_id, t.department_id, 0, 1) = 1;"
+          }
+        },
+        {
+          "title": "179. Perform conditional aggregation to generate a department-wise report.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_179.sql",
+            "value": "SELECT d.department_name,\n       COUNT(e.employee_id) AS headcount,\n       COUNT(CASE WHEN e.gender = 'F' THEN 1 END) AS women,\n       COUNT(CASE WHEN e.gender = 'M' THEN 1 END) AS men,\n       SUM(CASE WHEN e.salary > 100000 THEN 1 ELSE 0 END) AS above_1_lakh,\n       NVL(SUM(e.salary), 0) AS payroll\nFROM departments d\nLEFT JOIN employees e ON e.department_id = d.department_id\nGROUP BY d.department_id, d.department_name;"
+          }
+        },
+        {
+          "title": "180. Convert hourly records into 24 separate columns from H00 to H23.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_180.sql",
+            "value": "SELECT *\nFROM (\n  SELECT equipment_id, TRUNC(reading_time) AS reading_day,\n         EXTRACT(HOUR FROM CAST(reading_time AS TIMESTAMP)) AS hr, value\n  FROM hourly_readings\n)\nPIVOT (\n  SUM(value) FOR hr IN (\n     0 AS h00,  1 AS h01,  2 AS h02,  3 AS h03,  4 AS h04,  5 AS h05,\n     6 AS h06,  7 AS h07,  8 AS h08,  9 AS h09, 10 AS h10, 11 AS h11,\n    12 AS h12, 13 AS h13, 14 AS h14, 15 AS h15, 16 AS h16, 17 AS h17,\n    18 AS h18, 19 AS h19, 20 AS h20, 21 AS h21, 22 AS h22, 23 AS h23)\n);"
+          }
+        }
+      ]
+    },
+    {
+      "id": "level-6",
+      "title": "Level 6: Hard and Expert-Level SQL",
+      "paragraphs": [],
+      "concepts": [
+        {
+          "title": "181. Find missing numbers in a sequential ID column.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_181.sql",
+            "value": "-- Returns each gap as a range.\nSELECT employee_id + 1 AS gap_start, next_id - 1 AS gap_end\nFROM (\n  SELECT employee_id, LEAD(employee_id) OVER (ORDER BY employee_id) AS next_id\n  FROM employees\n)\nWHERE next_id > employee_id + 1;"
+          }
+        },
+        {
+          "title": "182. Find missing dates between two specified dates.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_182.sql",
+            "value": "WITH calendar AS (\n  SELECT :start_date + LEVEL - 1 AS day\n  FROM dual\n  CONNECT BY LEVEL <= :end_date - :start_date + 1\n)\nSELECT c.day\nFROM calendar c\nWHERE NOT EXISTS (\n  SELECT 1 FROM transactions t\n  WHERE t.txn_time >= c.day AND t.txn_time < c.day + 1\n)\nORDER BY c.day;"
+          }
+        },
+        {
+          "title": "183. Find consecutive dates on which no transactions occurred.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_183.sql",
+            "value": "WITH calendar AS (\n  SELECT :start_date + LEVEL - 1 AS day\n  FROM dual\n  CONNECT BY LEVEL <= :end_date - :start_date + 1\n), idle AS (\n  SELECT day, day - ROW_NUMBER() OVER (ORDER BY day) AS grp\n  FROM calendar c\n  WHERE NOT EXISTS (\n    SELECT 1 FROM transactions t\n    WHERE t.txn_time >= c.day AND t.txn_time < c.day + 1\n  )\n)\nSELECT MIN(day) AS from_day, MAX(day) AS to_day, COUNT(*) AS days\nFROM idle\nGROUP BY grp\nHAVING COUNT(*) >= 2\nORDER BY from_day;"
+          }
+        },
+        {
+          "title": "184. Find employees who were absent for three consecutive working days.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_184.sql",
+            "value": "-- attendance holds working days only, so adjacent rows are adjacent working days.\nWITH numbered AS (\n  SELECT employee_id, work_date, status,\n         ROW_NUMBER() OVER (PARTITION BY employee_id ORDER BY work_date)\n       - ROW_NUMBER() OVER (PARTITION BY employee_id, status ORDER BY work_date) AS grp\n  FROM attendance\n)\nSELECT employee_id, MIN(work_date) AS from_date,\n       MAX(work_date) AS to_date, COUNT(*) AS days_absent\nFROM numbered\nWHERE status = 'A'\nGROUP BY employee_id, grp\nHAVING COUNT(*) >= 3;"
+          }
+        },
+        {
+          "title": "185. Find the longest consecutive login streak for each user.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_185.sql",
+            "value": "WITH days AS (\n  SELECT DISTINCT user_id, TRUNC(login_time) AS day FROM logins\n), grouped AS (\n  SELECT user_id, day,\n         day - ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY day) AS grp\n  FROM days\n)\nSELECT user_id, MAX(streak) AS longest_streak\nFROM (\n  SELECT user_id, COUNT(*) AS streak FROM grouped GROUP BY user_id, grp\n)\nGROUP BY user_id;"
+          }
+        },
+        {
+          "title": "186. Find overlapping employee shift timings.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_186.sql",
+            "value": "SELECT a.employee_id, a.shift_id, b.shift_id AS overlapping_shift_id\nFROM shifts a\nJOIN shifts b\n  ON b.employee_id = a.employee_id\n AND b.shift_id > a.shift_id\n AND a.start_time < b.end_time\n AND b.start_time < a.end_time;"
+          }
+        },
+        {
+          "title": "187. Find overlapping hotel reservations for the same room.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_187.sql",
+            "value": "-- Check-out day may be another guest's check-in day.\nSELECT a.room_id, a.reservation_id, b.reservation_id AS conflicting_id\nFROM reservations a\nJOIN reservations b\n  ON b.room_id = a.room_id\n AND b.reservation_id > a.reservation_id\n AND a.check_in < b.check_out\n AND b.check_in < a.check_out;"
+          }
+        },
+        {
+          "title": "188. Merge overlapping date intervals into continuous date ranges.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_188.sql",
+            "value": "WITH marked AS (\n  SELECT room_id, check_in, check_out,\n         CASE WHEN check_in <= MAX(check_out) OVER (\n                PARTITION BY room_id ORDER BY check_in, check_out\n                ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)\n              THEN 0 ELSE 1 END AS is_new\n  FROM reservations\n), grouped AS (\n  SELECT m.*, SUM(is_new) OVER (\n           PARTITION BY room_id ORDER BY check_in, check_out\n           ROWS UNBOUNDED PRECEDING) AS grp\n  FROM marked m\n)\nSELECT room_id, MIN(check_in) AS range_start, MAX(check_out) AS range_end\nFROM grouped\nGROUP BY room_id, grp\nORDER BY room_id, range_start;"
+          }
+        },
+        {
+          "title": "189. Find gaps between consecutive booking intervals.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_189.sql",
+            "value": "SELECT room_id, busy_until AS gap_start, check_in AS gap_end\nFROM (\n  SELECT room_id, check_in,\n         MAX(check_out) OVER (\n           PARTITION BY room_id ORDER BY check_in, check_out\n           ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS busy_until\n  FROM reservations\n)\nWHERE check_in > busy_until;"
+          }
+        },
+        {
+          "title": "190. Identify sessions where the time difference between consecutive activities exceeds 30 minutes.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_190.sql",
+            "value": "WITH marked AS (\n  SELECT user_id, activity_time,\n         CASE WHEN activity_time - LAG(activity_time) OVER (\n                PARTITION BY user_id ORDER BY activity_time)\n              <= INTERVAL '30' MINUTE\n              THEN 0 ELSE 1 END AS new_session\n  FROM activities\n)\nSELECT user_id, activity_time,\n       SUM(new_session) OVER (\n         PARTITION BY user_id ORDER BY activity_time\n         ROWS UNBOUNDED PRECEDING) AS session_no\nFROM marked;"
+          }
+        },
+        {
+          "title": "191. Calculate the duration for which each machine remained in a particular status.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_191.sql",
+            "value": "-- changed_at is a DATE; the open status runs until now.\nWITH spans AS (\n  SELECT machine_id, status, changed_at,\n         LEAD(changed_at, 1, SYSDATE) OVER (\n           PARTITION BY machine_id ORDER BY changed_at) AS ended_at\n  FROM machine_status\n)\nSELECT machine_id, status,\n       ROUND(SUM(ended_at - changed_at) * 24 * 60, 1) AS minutes\nFROM spans\nGROUP BY machine_id, status;"
+          }
+        },
+        {
+          "title": "192. Identify the exact time when a machine status changed.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_192.sql",
+            "value": "SELECT machine_id, previous_status, status, changed_at\nFROM (\n  SELECT m.*, LAG(status) OVER (\n           PARTITION BY machine_id ORDER BY changed_at) AS previous_status\n  FROM machine_status m\n)\nWHERE previous_status <> status;"
+          }
+        },
+        {
+          "title": "193. Calculate hourly machine utilization while excluding the incomplete current hour.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_193.sql",
+            "value": "-- Utilization = RUNNING time within each complete hour of the last 24.\nWITH hours AS (\n  SELECT TRUNC(SYSDATE, 'HH24') - LEVEL / 24 AS hour_start\n  FROM dual CONNECT BY LEVEL <= 24\n), spans AS (\n  SELECT machine_id, status, changed_at AS started_at,\n         LEAD(changed_at, 1, SYSDATE) OVER (\n           PARTITION BY machine_id ORDER BY changed_at) AS ended_at\n  FROM machine_status\n)\nSELECT s.machine_id, h.hour_start,\n       ROUND(100 * 24 * SUM(\n         CASE WHEN s.status = 'RUNNING'\n              THEN LEAST(s.ended_at, h.hour_start + 1/24)\n                 - GREATEST(s.started_at, h.hour_start)\n              ELSE 0 END), 2) AS utilization_pct\nFROM hours h\nJOIN spans s\n  ON s.started_at < h.hour_start + 1/24\n AND s.ended_at > h.hour_start\nGROUP BY s.machine_id, h.hour_start\nORDER BY s.machine_id, h.hour_start;"
+          }
+        },
+        {
+          "title": "194. Find parameter changes in historical records for value, lower specification limit and upper specification limit.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_194.sql",
+            "value": "SELECT *\nFROM (\n  SELECT p.*,\n         LAG(value) OVER (\n           PARTITION BY equipment_id, parameter_name ORDER BY recorded_at) AS old_value,\n         LAG(lsl) OVER (\n           PARTITION BY equipment_id, parameter_name ORDER BY recorded_at) AS old_lsl,\n         LAG(usl) OVER (\n           PARTITION BY equipment_id, parameter_name ORDER BY recorded_at) AS old_usl,\n         ROW_NUMBER() OVER (\n           PARTITION BY equipment_id, parameter_name ORDER BY recorded_at) AS rn\n  FROM parameter_history p\n)\nWHERE rn > 1\n  AND (DECODE(value, old_value, 0, 1) = 1\n    OR DECODE(lsl, old_lsl, 0, 1) = 1\n    OR DECODE(usl, old_usl, 0, 1) = 1);"
+          }
+        },
+        {
+          "title": "195. Generate a daily summary containing the latest record for each equipment ID.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_195.sql",
+            "value": "SELECT *\nFROM (\n  SELECT p.*, ROW_NUMBER() OVER (\n           PARTITION BY equipment_id, TRUNC(recorded_at)\n           ORDER BY recorded_at DESC) AS rn\n  FROM parameter_history p\n)\nWHERE rn = 1\nORDER BY equipment_id, recorded_at;"
+          }
+        },
+        {
+          "title": "196. Convert rows into columns dynamically using PIVOT or conditional aggregation.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_196.sql",
+            "value": "-- A static SELECT needs a fixed column list. For a dynamic one, build it from\n-- the data and open a cursor.\nCREATE OR REPLACE PROCEDURE department_pivot(p_result OUT SYS_REFCURSOR) AS\n  v_columns VARCHAR2(4000);\nBEGIN\n  SELECT LISTAGG(\n           'COUNT(CASE WHEN department_id = ' || department_id ||\n           ' THEN 1 END) AS dept_' || department_id, ', ')\n         WITHIN GROUP (ORDER BY department_id)\n  INTO v_columns\n  FROM departments;\n\n  OPEN p_result FOR\n    'SELECT gender, ' || v_columns || ' FROM employees GROUP BY gender';\nEND;\n/"
+          }
+        },
+        {
+          "title": "197. Convert columns into rows using UNPIVOT or equivalent SQL.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_197.sql",
+            "value": "SELECT equipment_id, recorded_at, metric, metric_value\nFROM parameter_history\nUNPIVOT INCLUDE NULLS (\n  metric_value FOR metric IN (value AS 'VALUE', lsl AS 'LSL', usl AS 'USL')\n);"
+          }
+        },
+        {
+          "title": "198. Find the shortest hierarchy path between two employees in an organizational structure.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_198.sql",
+            "value": "-- Walk manager links in both directions and keep the shortest route.\nWITH edges AS (\n  SELECT employee_id AS src, manager_id AS dst\n  FROM employees WHERE manager_id IS NOT NULL\n  UNION ALL\n  SELECT manager_id, employee_id\n  FROM employees WHERE manager_id IS NOT NULL\n), walk (node, hops, path) AS (\n  SELECT employee_id, 0, CAST('/' || employee_id || '/' AS VARCHAR2(4000))\n  FROM employees WHERE employee_id = :from_id\n  UNION ALL\n  SELECT e.dst, w.hops + 1, w.path || e.dst || '/'\n  FROM walk w\n  JOIN edges e ON e.src = w.node\n  WHERE INSTR(w.path, '/' || e.dst || '/') = 0\n    AND w.node <> :to_id\n)\nSELECT path, hops\nFROM walk\nWHERE node = :to_id\nORDER BY hops\nFETCH FIRST 1 ROW ONLY;"
+          }
+        },
+        {
+          "title": "199. Calculate the cumulative revenue contribution of products responsible for the first 80 percent of total revenue.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_199.sql",
+            "value": "WITH revenue AS (\n  SELECT i.product_id, SUM(i.quantity * i.unit_price) AS revenue\n  FROM order_items i\n  JOIN orders o ON o.order_id = i.order_id\n  WHERE o.status = 'DELIVERED'\n  GROUP BY i.product_id\n), ranked AS (\n  SELECT product_id, revenue,\n         SUM(revenue) OVER (\n           ORDER BY revenue DESC, product_id ROWS UNBOUNDED PRECEDING) AS running,\n         SUM(revenue) OVER () AS total\n  FROM revenue\n)\nSELECT product_id, revenue, ROUND(100 * running / total, 2) AS cumulative_pct\nFROM ranked\nWHERE running - revenue < 0.8 * total   -- includes the product crossing 80%\nORDER BY revenue DESC, product_id;"
+          }
+        },
+        {
+          "title": "200. Generate a complete monthly business analytics report containing revenue, growth rate, customer retention, product rankings and cumulative sales using CTEs, joins and window functions.",
+          "paragraphs": [],
+          "example": {
+            "language": "sql",
+            "filename": "question_200.sql",
+            "value": "WITH delivered AS (\n  SELECT order_id, customer_id, TRUNC(order_date, 'MM') AS mon, total_amount\n  FROM order_totals\n  WHERE status = 'DELIVERED'\n), monthly AS (\n  SELECT mon, SUM(total_amount) AS revenue, COUNT(*) AS orders_count\n  FROM delivered\n  GROUP BY mon\n), buyers AS (\n  SELECT DISTINCT customer_id, mon FROM delivered\n), retention AS (\n  SELECT ADD_MONTHS(p.mon, 1) AS mon,\n         ROUND(100 * COUNT(c.customer_id) / COUNT(*), 2) AS retention_pct\n  FROM buyers p\n  LEFT JOIN buyers c\n    ON c.customer_id = p.customer_id AND c.mon = ADD_MONTHS(p.mon, 1)\n  GROUP BY p.mon\n), product_rank AS (\n  SELECT d.mon, p.product_name,\n         ROW_NUMBER() OVER (\n           PARTITION BY d.mon\n           ORDER BY SUM(i.quantity * i.unit_price) DESC, p.product_id) AS rn\n  FROM delivered d\n  JOIN order_items i ON i.order_id = d.order_id\n  JOIN products p    ON p.product_id = i.product_id\n  GROUP BY d.mon, p.product_id, p.product_name\n), top_products AS (\n  SELECT mon,\n         LISTAGG(product_name, ', ') WITHIN GROUP (ORDER BY rn) AS top_3\n  FROM product_rank\n  WHERE rn <= 3\n  GROUP BY mon\n)\nSELECT m.mon, m.revenue, m.orders_count,\n       ROUND(100 * (m.revenue - LAG(m.revenue) OVER (ORDER BY m.mon))\n             / NULLIF(LAG(m.revenue) OVER (ORDER BY m.mon), 0), 2) AS growth_pct,\n       SUM(m.revenue) OVER (ORDER BY m.mon) AS cumulative_sales,\n       r.retention_pct,\n       t.top_3\nFROM monthly m\nLEFT JOIN retention r    ON r.mon = m.mon\nLEFT JOIN top_products t ON t.mon = m.mon\nORDER BY m.mon;"
+          }
+        }
+      ]
+    },
+    {
+      "id": "level-7",
+      "title": "Level 7: SQL Performance, Transactions and Database Internals",
+      "paragraphs": [],
+      "concepts": [
+        {
+          "title": "201. What is the internal execution order of an SQL query?",
+          "paragraphs": [
+            "Logically: FROM and JOIN (with ON), WHERE, GROUP BY, HAVING, window functions and SELECT expressions, DISTINCT, ORDER BY, then OFFSET/FETCH. This explains why a SELECT alias cannot be used in WHERE but can in ORDER BY. The optimizer may physically run steps differently as long as the result is the same."
+          ]
+        },
+        {
+          "title": "202. What is the difference between logical and physical query execution?",
+          "paragraphs": [
+            "Logical execution is the order that defines what the result means. Physical execution is the plan the optimizer chooses: access paths, join order, join methods, sorts and parallelism. One logical query can have many physical plans with very different costs."
+          ]
+        },
+        {
+          "title": "203. How does a database execute a SELECT statement internally?",
+          "paragraphs": [
+            "The statement is checked for syntax and semantics, then the shared pool is searched for a reusable plan (soft parse). Otherwise the optimizer transforms the query, estimates costs and builds a plan (hard parse). Execution reads blocks from the buffer cache or disk, applies filters, joins and sorts, and the client fetches rows in batches."
+          ]
+        },
+        {
+          "title": "204. What is the difference between a full table scan and an index scan?",
+          "paragraphs": [
+            "A full table scan reads all blocks up to the high water mark, using efficient multiblock reads. An index scan walks the index to find matching keys and then usually visits the table by ROWID. Indexes win when few rows are needed; a full scan is often cheaper for a large share of the table."
+          ]
+        },
+        {
+          "title": "205. How does a B-tree index work internally?",
+          "paragraphs": [
+            "A B-tree is a balanced tree of blocks: root, branch and leaf levels. Lookups descend from the root to the correct leaf, which holds sorted keys and ROWIDs. Leaf blocks are linked, so range scans move sideways. Full blocks split as data is inserted, keeping the tree balanced."
+          ]
+        },
+        {
+          "title": "206. What is the difference between a B-tree index and a bitmap index?",
+          "paragraphs": [
+            "A B-tree stores one entry per row and suits high-cardinality columns and OLTP. A bitmap index stores a bitmap of rows per distinct value, which combines very well with AND and OR in reporting queries. Bitmap updates lock many rows at once, so avoid them on frequently modified tables."
+          ]
+        },
+        {
+          "title": "207. What is the difference between clustered and non-clustered indexes?",
+          "paragraphs": [
+            "A clustered index stores table rows in index key order, so there is only one per table. A non-clustered index is a separate structure pointing to rows. These terms come from SQL Server and MySQL; Oracle's closest equivalent to clustering is an index-organized table."
+          ]
+        },
+        {
+          "title": "208. What is a composite index?",
+          "paragraphs": [
+            "A composite index covers several columns, sorted by the first, then the second, and so on. It can serve filters and ordering that use those columns together."
+          ]
+        },
+        {
+          "title": "209. How does column order affect a composite index?",
+          "paragraphs": [
+            "The index is most useful when predicates include the leading column. Put columns tested with equality before range columns, and consider ordering needs. Oracle can sometimes use an index skip scan without the leading column, mainly when that column has few values."
+          ]
+        },
+        {
+          "title": "210. What is a covering index?",
+          "paragraphs": [
+            "A covering index contains every column a query needs, so the table is never visited. In an execution plan you see the index access without a following TABLE ACCESS BY INDEX ROWID."
+          ]
+        },
+        {
+          "title": "211. Why can indexes reduce INSERT and UPDATE performance?",
+          "paragraphs": [
+            "Every insert, delete and change to an indexed column must also maintain each affected index. That costs extra I/O, undo, redo, block splits and contention. Drop indexes that no query uses, after verifying with monitoring."
+          ]
+        },
+        {
+          "title": "212. Why might a database ignore an available index?",
+          "paragraphs": [
+            "The predicate may match too many rows, statistics may be stale, a function or type conversion may hide the column, the leading column may be missing, or the table may be tiny. LIKE with a leading wildcard also cannot use a normal B-tree range scan. Compare estimated with actual rows before forcing a hint."
+          ]
+        },
+        {
+          "title": "213. How does applying a function to an indexed column affect query performance?",
+          "paragraphs": [
+            "A normal index stores the raw value, so UPPER(name) = 'RAM' cannot use an index on name for a range scan. Rewrite the predicate to leave the column bare, or index the expression."
+          ],
+          "example": {
+            "language": "sql",
+            "filename": "question_213.sql",
+            "value": "-- Not index friendly\nWHERE TRUNC(order_date) = DATE '2026-01-15'\n-- Index friendly\nWHERE order_date >= DATE '2026-01-15' AND order_date < DATE '2026-01-16'"
+          }
+        },
+        {
+          "title": "214. What is a function-based index in Oracle?",
+          "paragraphs": [
+            "It indexes the result of an expression, so queries using the same expression can use it. The function must be deterministic."
+          ],
+          "example": {
+            "language": "sql",
+            "filename": "question_214.sql",
+            "value": "CREATE INDEX ix_emp_upper_name ON employees (UPPER(first_name));\nSELECT * FROM employees WHERE UPPER(first_name) = 'RAHUL';"
+          }
+        },
+        {
+          "title": "215. How does implicit type conversion affect index usage?",
+          "paragraphs": [
+            "When types differ, Oracle may convert the column. Comparing a VARCHAR2 column with a number applies TO_NUMBER to the column, which disables a normal index and can raise conversion errors. Pass bind values with the same type as the column, including from JDBC."
+          ]
+        },
+        {
+          "title": "216. How do you identify slow SQL queries?",
+          "paragraphs": [
+            "Use AWR and ASH reports (these need the Diagnostics Pack licence), V$SQL, SQL Monitor, application timing and slow query logs. Rank by total elapsed time as well as time per execution."
+          ],
+          "example": {
+            "language": "sql",
+            "filename": "question_216.sql",
+            "value": "SELECT sql_id, executions, elapsed_time / 1e6 AS elapsed_seconds, buffer_gets\nFROM v$sql\nORDER BY elapsed_time DESC\nFETCH FIRST 10 ROWS ONLY;"
+          }
+        },
+        {
+          "title": "217. How do you read an SQL execution plan?",
+          "paragraphs": [
+            "Read from the most indented operations outward, since children feed parents. Check access and filter predicates, join methods and order, and where row counts explode. A large gap between estimated and actual rows is the most useful clue."
+          ],
+          "example": {
+            "language": "sql",
+            "filename": "question_217.sql",
+            "value": "SELECT /*+ gather_plan_statistics */ * FROM employees WHERE department_id = 10;\nSELECT * FROM TABLE(DBMS_XPLAN.DISPLAY_CURSOR(format => 'ALLSTATS LAST'));"
+          }
+        },
+        {
+          "title": "218. What is the difference between estimated and actual execution plans?",
+          "paragraphs": [
+            "An estimated plan (EXPLAIN PLAN) predicts the plan without running the query and can differ from what really executes, for example with bind peeking. An actual plan comes from the executed cursor and can show real row counts, buffers and time."
+          ]
+        },
+        {
+          "title": "219. What are cardinality and selectivity?",
+          "paragraphs": [
+            "Cardinality is the number of rows an operation returns, or in indexing talk the number of distinct values. Selectivity is the fraction of rows a predicate keeps. A highly selective predicate keeps very few rows and favors index access."
+          ]
+        },
+        {
+          "title": "220. How does the cost-based optimizer work?",
+          "paragraphs": [
+            "It generates alternative plans and estimates each one's cost from statistics: row counts, distinct values, histograms, block counts and system statistics. It picks the lowest estimated cost, so inaccurate statistics or correlated columns can lead to poor plans."
+          ]
+        },
+        {
+          "title": "221. What is the difference between nested loop, hash and merge joins?",
+          "paragraphs": [
+            "Nested loops looks up matching inner rows for each outer row. A hash join builds a hash table from the smaller input and probes it with the larger. A merge join reads both inputs sorted on the join key and merges them."
+          ]
+        },
+        {
+          "title": "222. When does a database choose a hash join?",
+          "paragraphs": [
+            "Typically for large, unsorted inputs joined by equality, when much of each table is needed. It needs memory for the build side and spills to temporary space if that is too small."
+          ]
+        },
+        {
+          "title": "223. When does a database choose a nested loop join?",
+          "paragraphs": [
+            "When the outer input is small and the inner table has an efficient index on the join key. It can return the first rows quickly, but is disastrous if the outer row estimate is far too low."
+          ]
+        },
+        {
+          "title": "224. How would you optimize a query joining five large tables?",
+          "paragraphs": [
+            "Get the actual plan and find where rows or time grow. Filter early, index join and filter columns, refresh statistics, remove unneeded columns and tables, and aggregate before joining when it avoids row multiplication. Consider partitioning or a materialized view, and use hints only as a last resort."
+          ]
+        },
+        {
+          "title": "225. How would you optimize a query processing millions of records?",
+          "paragraphs": [
+            "Process in sets rather than row by row. Read only needed partitions and columns, use bulk operations (BULK COLLECT and FORALL in PL/SQL), parallelism where the system has capacity, keyset batching for large changes, and precomputed summaries for repeated reports."
+          ]
+        },
+        {
+          "title": "226. What is the performance difference between IN and EXISTS?",
+          "paragraphs": [
+            "There is no fixed winner. Oracle's optimizer often transforms both into the same semi-join. Choose the clearer form and compare actual plans. EXISTS expresses a correlated existence check; IN reads well for a simple list of keys."
+          ]
+        },
+        {
+          "title": "227. What is the difference between NOT IN and NOT EXISTS when NULL values are present?",
+          "paragraphs": [
+            "If the NOT IN subquery returns any NULL, the comparison is never true and no rows come back. NOT EXISTS is unaffected, so it is the safer default."
+          ],
+          "example": {
+            "language": "sql",
+            "filename": "question_227.sql",
+            "value": "SELECT * FROM departments d\nWHERE NOT EXISTS (SELECT 1 FROM employees e WHERE e.department_id = d.department_id);"
+          }
+        },
+        {
+          "title": "228. What is the performance difference between UNION and UNION ALL?",
+          "paragraphs": [
+            "UNION removes duplicates, which needs a sort or hash step. UNION ALL just appends results and is cheaper. Use UNION only when duplicates must be removed."
+          ]
+        },
+        {
+          "title": "229. What is the difference between correlated and non-correlated subqueries?",
+          "paragraphs": [
+            "A correlated subquery refers to columns of the outer query and is logically evaluated per outer row. A non-correlated one runs independently. The optimizer can often unnest correlated subqueries into joins."
+          ]
+        },
+        {
+          "title": "230. What is the difference between a CTE, subquery and temporary table?",
+          "paragraphs": [
+            "A subquery is nested inside a statement. A CTE is a named subquery for readability and recursion, which may be inlined or materialized. A temporary table physically holds rows for a session or transaction, can be indexed and reused across statements."
+          ]
+        },
+        {
+          "title": "231. What is the difference between a view and a materialized view?",
+          "paragraphs": [
+            "A view stores only a query, which runs against base tables each time. A materialized view stores the results and must be refreshed, trading freshness and storage for faster reads."
+          ]
+        },
+        {
+          "title": "232. What is table partitioning?",
+          "paragraphs": [
+            "It splits one logical table into separate physical segments by a partition key. It helps pruning, maintenance and archiving; it does not make every query faster."
+          ]
+        },
+        {
+          "title": "233. What is the difference between range, list and hash partitioning?",
+          "paragraphs": [
+            "Range partitions by intervals such as months. List partitions by explicit values such as region. Hash spreads rows by a hash of the key to balance size and contention."
+          ],
+          "example": {
+            "language": "sql",
+            "filename": "question_233.sql",
+            "value": "CREATE TABLE sales_part (sale_date DATE, amount NUMBER)\nPARTITION BY RANGE (sale_date) INTERVAL (NUMTOYMINTERVAL(1, 'MONTH'))\n(PARTITION p0 VALUES LESS THAN (DATE '2026-01-01'));"
+          }
+        },
+        {
+          "title": "234. What is partition pruning?",
+          "paragraphs": [
+            "Pruning means the database reads only the partitions that can contain matching rows. It requires predicates on the partition key, written without hiding the column in a function."
+          ]
+        },
+        {
+          "title": "235. What is database sharding?",
+          "paragraphs": [
+            "Sharding distributes rows across independent databases by a shard key. It scales writes and storage, but cross-shard joins, transactions and rebalancing become harder."
+          ]
+        },
+        {
+          "title": "236. What are ACID properties?",
+          "paragraphs": [
+            "Atomicity: all or nothing. Consistency: constraints and invariants hold. Isolation: concurrent transactions do not interfere beyond the chosen level. Durability: committed data survives failure."
+          ]
+        },
+        {
+          "title": "237. What are the different transaction isolation levels?",
+          "paragraphs": [
+            "The SQL standard defines Read Uncommitted, Read Committed, Repeatable Read and Serializable. Oracle supports Read Committed (the default) and Serializable, plus a read-only transaction mode."
+          ]
+        },
+        {
+          "title": "238. What is a dirty read?",
+          "paragraphs": [
+            "Reading another transaction's uncommitted change, which may later be rolled back. Oracle never allows dirty reads."
+          ]
+        },
+        {
+          "title": "239. What is a non-repeatable read?",
+          "paragraphs": [
+            "Reading the same row twice in one transaction and getting different values because another transaction committed an update in between."
+          ]
+        },
+        {
+          "title": "240. What is a phantom read?",
+          "paragraphs": [
+            "Running the same condition twice and seeing new or missing rows because another transaction committed inserts or deletes."
+          ]
+        },
+        {
+          "title": "241. What is a lost update problem?",
+          "paragraphs": [
+            "Two transactions read the same value, then both write, and one overwrites the other. Prevent it with an atomic update, row locking or a version check."
+          ],
+          "example": {
+            "language": "sql",
+            "filename": "question_241.sql",
+            "value": "UPDATE accounts SET balance = balance - 100\nWHERE account_id = 1 AND balance >= 100;"
+          }
+        },
+        {
+          "title": "242. What is the difference between optimistic and pessimistic locking?",
+          "paragraphs": [
+            "Optimistic locking checks at write time that the row is unchanged, usually with a version column, and retries on conflict. Pessimistic locking locks the row when reading so others wait. JPA offers both through @Version and lock modes."
+          ],
+          "example": {
+            "language": "sql",
+            "filename": "question_242.sql",
+            "value": "SELECT * FROM accounts WHERE account_id = 1 FOR UPDATE;\n\nUPDATE accounts SET balance = :balance, version = version + 1\nWHERE account_id = 1 AND version = :version;"
+          }
+        },
+        {
+          "title": "243. What is Multi-Version Concurrency Control (MVCC)?",
+          "paragraphs": [
+            "MVCC keeps enough older versions of data for readers to see a consistent snapshot while writers change it. Readers and writers generally do not block each other."
+          ]
+        },
+        {
+          "title": "244. How does Oracle provide read consistency?",
+          "paragraphs": [
+            "Each query sees data as of a system change number (SCN), by default the statement start in Read Committed. Newer or uncommitted changes are reconstructed from undo. If the needed undo has been overwritten, the query fails with ORA-01555."
+          ]
+        },
+        {
+          "title": "245. What causes database deadlocks?",
+          "paragraphs": [
+            "Two or more sessions each hold a lock the other needs. Common causes are updating rows in different orders, long transactions, and, in Oracle, unindexed foreign keys with parent key changes."
+          ]
+        },
+        {
+          "title": "246. How do you identify and prevent database deadlocks?",
+          "paragraphs": [
+            "Oracle detects the deadlock, raises ORA-00060 in one session and writes a trace file. Prevent it by locking in a consistent order, keeping transactions short, indexing foreign keys and retrying the whole rolled-back transaction."
+          ]
+        },
+        {
+          "title": "247. What is the difference between undo and redo logs in Oracle?",
+          "paragraphs": [
+            "Undo records how to reverse changes, for rollback and read consistency. Redo records the changes themselves, including changes to undo, so committed work can be recovered after a crash."
+          ]
+        },
+        {
+          "title": "248. What is the difference between hard parsing and soft parsing in Oracle?",
+          "paragraphs": [
+            "A hard parse optimizes and creates a new plan, which is expensive in CPU and latching. A soft parse reuses an existing shared cursor after syntax, permission and match checks."
+          ]
+        },
+        {
+          "title": "249. How do bind variables improve SQL performance?",
+          "paragraphs": [
+            "Bind variables keep the SQL text identical across values, so cursors are shared and hard parsing drops. They also prevent SQL injection. With skewed data, adaptive cursor sharing may produce more than one plan."
+          ],
+          "example": {
+            "language": "java",
+            "filename": "Example.java",
+            "value": "PreparedStatement ps = connection.prepareStatement(\n    \"SELECT * FROM employees WHERE department_id = ?\");\nps.setInt(1, 10);"
+          }
+        },
+        {
+          "title": "250. How would you diagnose and optimize a production SQL query that previously took one second but now takes 30 seconds?",
+          "paragraphs": [
+            "Confirm the slowdown and when it began. Compare the old and new plan hash values, data volume, statistics, bind values, indexes, deployments and wait events (locks, I/O, CPU). Fix the cause: refresh statistics, restore an index, rewrite the query, or stabilize the earlier good plan with a SQL plan baseline. Then verify under realistic load."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Oracle Database 19c SQL Language Reference",
+      "href": "https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/"
+    }
+  ]
+}

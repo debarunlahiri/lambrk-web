@@ -1,0 +1,337 @@
+{
+  "slug": "roadmap-25-spring-data-jpa-and-hibernate",
+  "title": "Spring Data JPA and Hibernate",
+  "category": "Database and Persistence",
+  "description": "Implement persistent stock with a JPA entity, repository, optimistic version, migration, and service-level transaction.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Persistence context and object lifecycle",
+      "paragraphs": [
+        "JPA is a specification and Hibernate is a provider. An entity can be transient, managed, detached, or removed. The persistence context is an identity map and unit of work: dirty checking detects managed changes and flush synchronizes them with SQL. EntityManager exposes JPA operations; Hibernate SessionFactory configures provider sessions. Flush is not the same as committing a transaction.",
+        "Relationships express cardinality and ownership: ManyToOne, OneToMany, OneToOne, and ManyToMany. Cascade propagates selected lifecycle operations; orphan removal deletes a child removed from an owning relationship under its mapping rules. Lazy loading needs an appropriate context and access plan. Eager fetching does not guarantee one query or avoid N+1."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Query shape and concurrency",
+      "paragraphs": [
+        "JpaRepository extends repository capabilities; derived queries encode simple predicates, JPQL/HQL address entities, native queries use database SQL, and Criteria/Specifications assemble dynamic predicates. DTO projections, fetch joins, and entity graphs can solve specific fetch problems. Collection fetch joins with pagination need care because row multiplication can distort limits.",
+        "The first-level cache belongs to a persistence context; second-level and query caches require explicit design and invalidation. @Version implements optimistic conflict detection, while pessimistic locking asks the database to lock selected rows. JDBC batching and bounded flush/clear cycles can reduce bulk-write overhead. HikariCP limits connection use; Flyway or Liquibase version schema changes. Add data-jpa, flyway-core, flyway-database-postgresql, and the PostgreSQL driver to the scaffold."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "Stock",
+          "description": "Implement persistent stock with a JPA entity, repository, optimistic version, migration, and service-level transaction.",
+          "files": [
+            {
+              "filename": "Stock.java",
+              "language": "java",
+              "value": "package training.stock;\nimport jakarta.persistence.Entity;\nimport jakarta.persistence.Id;\nimport jakarta.persistence.Version;\n\n@Entity\npublic class Stock {\n    @Id private String sku;\n    private int available;\n    @Version private long version;\n    protected Stock() {}\n    public Stock(String sku, int available) {\n        if (available < 0) throw new IllegalArgumentException(\"Negative stock\");\n        this.sku = sku;\n        this.available = available;\n    }\n    public void reserve(int quantity) {\n        if (quantity < 1 || quantity > available) throw new IllegalArgumentException(\"Unavailable\");\n        available -= quantity;\n    }\n    public int getAvailable() { return available; }\n}\n"
+            },
+            {
+              "filename": "StockRepository.java",
+              "language": "java",
+              "value": "package training.stock;\nimport org.springframework.data.jpa.repository.JpaRepository;\npublic interface StockRepository extends JpaRepository<Stock, String> {}\n"
+            },
+            {
+              "filename": "StockService.java",
+              "language": "java",
+              "value": "package training.stock;\nimport org.springframework.stereotype.Service;\nimport org.springframework.transaction.annotation.Transactional;\n\n@Service\npublic class StockService {\n    private final StockRepository repository;\n    public StockService(StockRepository repository) { this.repository = repository; }\n    @Transactional\n    public int reserve(String sku, int quantity) {\n        Stock stock = repository.findById(sku).orElseThrow();\n        stock.reserve(quantity);\n        repository.flush();\n        return stock.getAvailable();\n    }\n}\n"
+            },
+            {
+              "filename": "V1__stock.sql",
+              "language": "sql",
+              "value": "CREATE TABLE stock (\n    sku varchar(255) PRIMARY KEY,\n    available integer NOT NULL CHECK (available >= 0),\n    version bigint NOT NULL DEFAULT 0\n);\nINSERT INTO stock(sku, available) VALUES ('BOOK', 10);\n"
+            },
+            {
+              "filename": "application.yml",
+              "language": "yaml",
+              "value": "spring:\n  datasource:\n    url: ${DATABASE_URL}\n    username: ${DATABASE_USER}\n    password: ${DATABASE_PASSWORD}\n  jpa:\n    open-in-view: false\n    hibernate:\n      ddl-auto: validate\n  flyway:\n    enabled: true\n"
+            }
+          ],
+          "result": "Starting from ten books, reserving three returns seven. Concurrent updates using the same version can conflict instead of silently overwriting one another.",
+          "discussion": [
+            "Place the migration under src/main/resources/db/migration and the Java classes under the application’s scanned package. The supplied database must exist; the environment supplies its credentials.",
+            "The managed entity is updated through dirty checking. flush exposes SQL and optimistic failures inside the service method, but the transaction still commits only when the advised boundary completes."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not use cascade REMOVE indiscriminately on shared reference entities.",
+        "Retry an optimistic conflict by re-reading and re-evaluating the business operation, not resubmitting a stale entity."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "How do you investigate N+1 on an order list?",
+        "Count SQL statements for a representative request, identify relationship access causing secondary queries, then choose a projection or explicit fetch plan. Verify pagination and response size remain correct."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "ORM fundamentals",
+          "paragraphs": [
+            "ORM maps object operations to relational persistence. It reduces repetitive mapping but cannot remove joins, transaction isolation, query planning, or database integrity responsibilities."
+          ]
+        },
+        {
+          "title": "JPA vs Hibernate",
+          "paragraphs": [
+            "JPA defines standard persistence contracts; Hibernate implements them with additional features. Use provider-specific behavior intentionally and document portability consequences."
+          ]
+        },
+        {
+          "title": "Entity lifecycle",
+          "paragraphs": [
+            "Entities move through transient, managed, detached, and removed states. Calling methods on a detached object does not automatically persist changes without an appropriate merge/update workflow."
+          ]
+        },
+        {
+          "title": "Persistence Context",
+          "paragraphs": [
+            "A persistence context tracks managed identity and pending changes for one unit of work. It is not a shared application cache and should not span unrelated requests indefinitely."
+          ]
+        },
+        {
+          "title": "EntityManager",
+          "paragraphs": [
+            "EntityManager exposes find, persist, merge, remove, query, and flush operations. merge returns a managed copy; the supplied detached instance does not simply become managed in place."
+          ]
+        },
+        {
+          "title": "SessionFactory",
+          "paragraphs": [
+            "SessionFactory is Hibernate's configured factory for sessions and metadata. It is expensive shared infrastructure, unlike a short-lived persistence context/session."
+          ]
+        },
+        {
+          "title": "Entity mappings",
+          "paragraphs": [
+            "Mappings define tables, keys, columns, relationships, and conversion. Match database constraints and avoid relying on automatic schema generation as the only production migration strategy."
+          ]
+        },
+        {
+          "title": "OneToOne",
+          "paragraphs": [
+            "OneToOne models at most one related entity under ownership/key rules. Enforce actual uniqueness in the database and review lazy-fetch support rather than assuming annotation intent is enough."
+          ]
+        },
+        {
+          "title": "OneToMany",
+          "paragraphs": [
+            "OneToMany models a collection of children. Ownership, cascade, orphan behavior, and loading can create large SQL/memory costs if the collection is treated as an unbounded aggregate."
+          ]
+        },
+        {
+          "title": "ManyToOne",
+          "paragraphs": [
+            "ManyToOne places a many-side reference toward one target, commonly through a foreign key. Specify a fetch plan and do not serialize the associated entity graph accidentally."
+          ]
+        },
+        {
+          "title": "ManyToMany",
+          "paragraphs": [
+            "ManyToMany maps a relationship through a join table. When the relationship has attributes or lifecycle rules, promote it to an explicit association entity."
+          ]
+        },
+        {
+          "title": "Cascade types",
+          "paragraphs": [
+            "Cascade propagates selected entity operations such as persist/remove. It is not the same as database ON DELETE CASCADE and can delete shared data when applied indiscriminately."
+          ]
+        },
+        {
+          "title": "Fetch types",
+          "paragraphs": [
+            "Fetch modes define baseline relationship loading requirements, not an exact SQL count. Choose query-specific fetch plans instead of changing every association to eager."
+          ]
+        },
+        {
+          "title": "Lazy loading",
+          "paragraphs": [
+            "Lazy loading defers access until needed through provider mechanisms. Access outside a suitable context can fail; keeping a session open through serialization hides query and boundary problems."
+          ]
+        },
+        {
+          "title": "Eager loading",
+          "paragraphs": [
+            "Eager loading requires associated state to be available but can use secondary queries and still create N+1. It can also fetch large graphs not needed by the response."
+          ]
+        },
+        {
+          "title": "Dirty checking",
+          "paragraphs": [
+            "Dirty checking compares managed state and schedules changes at flush. It works only inside the relevant persistence context and does not mean every setter immediately executes SQL."
+          ]
+        },
+        {
+          "title": "JPQL",
+          "paragraphs": [
+            "JPQL queries entity attributes and relationships rather than table names. Projection and fetch semantics still need attention to joins, duplicate rows, and result size."
+          ]
+        },
+        {
+          "title": "HQL",
+          "paragraphs": [
+            "HQL is Hibernate's query language with standard overlap and provider extensions. Relying on an extension should be documented and tested against the intended provider/version."
+          ]
+        },
+        {
+          "title": "Native queries",
+          "paragraphs": [
+            "Native queries use the database's SQL and features directly. Bind values, map results deliberately, and account for portability and persistence-context synchronization."
+          ]
+        },
+        {
+          "title": "Criteria API",
+          "paragraphs": [
+            "Criteria builds typed/dynamic query structures programmatically. It helps composition but can become less readable than named queries unless predicates and joins remain organized."
+          ]
+        },
+        {
+          "title": "JpaRepository",
+          "paragraphs": [
+            "JpaRepository adds JPA-specific operations over Spring Data repository contracts. Inherited methods do not define an application's complete transaction or authorization policy."
+          ]
+        },
+        {
+          "title": "CrudRepository",
+          "paragraphs": [
+            "CrudRepository supplies common create/read/update/delete-shaped operations. Domain workflows often need more precise atomic operations than a generic save/find pair."
+          ]
+        },
+        {
+          "title": "Derived queries",
+          "paragraphs": [
+            "Derived query names encode predicates and ordering for straightforward cases. Long names and complex joins are a signal to use an explicit query or specification."
+          ]
+        },
+        {
+          "title": "Specifications",
+          "paragraphs": [
+            "Specifications compose predicates for dynamic queries. Reuse joins carefully and inspect generated SQL; abstraction does not guarantee an efficient plan."
+          ]
+        },
+        {
+          "title": "DTO projections",
+          "paragraphs": [
+            "DTO projections select a deliberate response/read shape. They can reduce loading and prevent lazy-graph serialization, but need correct constructor/interface mapping and query semantics."
+          ]
+        },
+        {
+          "title": "Entity graphs",
+          "paragraphs": [
+            "Entity graphs describe associations to fetch for a query. They are a fetch-plan tool, not a guarantee that every complex graph is loaded in one efficient SQL statement."
+          ]
+        },
+        {
+          "title": "N+1 query problem",
+          "paragraphs": [
+            "N+1 occurs when an initial query is followed by one or more additional queries per result. Detect it with representative query counts and choose a projection, fetch join, graph, or batch strategy."
+          ]
+        },
+        {
+          "title": "Fetch joins",
+          "paragraphs": [
+            "Fetch joins load related associations as part of a query. Multiple collections or pagination can multiply rows and distort limits, requiring a different query strategy."
+          ]
+        },
+        {
+          "title": "First-level cache",
+          "paragraphs": [
+            "The first-level cache is the persistence-context identity map. It ensures managed identity within that context but does not keep reads globally fresh across transactions."
+          ]
+        },
+        {
+          "title": "Second-level cache",
+          "paragraphs": [
+            "Second-level cache shares selected entity data across contexts when configured. Concurrency strategy, invalidation, external writers, and memory limits determine correctness."
+          ]
+        },
+        {
+          "title": "Query cache",
+          "paragraphs": [
+            "Query caching stores query-result identities or values under provider rules. It adds invalidation complexity and is not a substitute for indexes or bounded query design."
+          ]
+        },
+        {
+          "title": "Hibernate batch processing",
+          "paragraphs": [
+            "Hibernate batching reduces repeated JDBC statement round trips under compatible mappings/settings. Flush and clear bounded chunks to avoid retaining every entity in one giant context."
+          ]
+        },
+        {
+          "title": "Optimistic locking",
+          "paragraphs": [
+            "Optimistic locking detects conflicting updates through a version value. On conflict, re-read and re-evaluate the business operation; do not blindly overwrite with stale state."
+          ]
+        },
+        {
+          "title": "Pessimistic locking",
+          "paragraphs": [
+            "Pessimistic locking asks the database to coordinate access through locks. It can protect short critical workflows but increases waiting, deadlock risk, and connection occupancy."
+          ]
+        },
+        {
+          "title": "Orphan removal",
+          "paragraphs": [
+            "Orphan removal deletes a child removed from an owning relationship under mapping rules. Use it only when child lifetime genuinely belongs to that aggregate."
+          ]
+        },
+        {
+          "title": "Auditing",
+          "paragraphs": [
+            "Auditing records creation/modification metadata through configured infrastructure. It is not a complete immutable business audit trail or proof of who authorized an external operation."
+          ]
+        },
+        {
+          "title": "HikariCP connection pooling",
+          "paragraphs": [
+            "HikariCP manages a bounded set of database connections. Align pool size and timeouts with database capacity and request budgets rather than increasing it whenever requests queue."
+          ]
+        },
+        {
+          "title": "Flyway",
+          "paragraphs": [
+            "Flyway applies ordered versioned migrations and tracks schema history. Review changes for locking, backward compatibility, and rollout safety; migrations are not automatically reversible."
+          ]
+        },
+        {
+          "title": "Liquibase",
+          "paragraphs": [
+            "Liquibase manages versioned database changes through changelogs and checksums. Rollback support still depends on explicit change semantics and the actual data transformation."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

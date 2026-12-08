@@ -1,0 +1,197 @@
+{
+  "slug": "roadmap-19-spring-internals",
+  "title": "Spring Internals",
+  "category": "Spring Framework",
+  "description": "Observe bean-definition customization, bean post-processing, application events, and proxy boundaries in a complete container example.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Container extension points",
+      "paragraphs": [
+        "BeanDefinitionRegistry stores construction metadata. A BeanDefinitionRegistryPostProcessor can add definitions; BeanFactoryPostProcessor changes metadata before ordinary singleton creation. BeanPostProcessor participates around instance initialization and is often where proxy wrapping occurs. Do not instantiate normal beans prematurely from metadata processing, because they can miss later extension stages.",
+        "Dependency resolution combines type, qualifiers, scope, and candidate rules. The singleton registry coordinates shared instances and creation state. Discussions of a three-level cache describe particular Spring singleton-creation internals, not a supported mechanism for designing circular dependencies. Constructor cycles remain problematic; prefer removing the cycle."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Events, factories, and proxies",
+      "paragraphs": [
+        "FactoryBean produces a bean whose identity differs from its factory; the ampersand lookup convention obtains the factory itself. ApplicationEventPublisher publishes events to ApplicationListeners, normally synchronously unless configured otherwise. Environment and property sources resolve configuration before binding or conditional registration.",
+        "JDK dynamic proxies implement interfaces; class-based proxies subclass eligible classes. Final methods and classes constrain subclass proxying. A direct call on this does not cross the proxy, so transaction, cache, and AOP advice may be bypassed. Inject collaborators that own the advised operation instead of depending on undocumented container caches."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "ContainerInternalsDemo",
+          "description": "Observe bean-definition customization, bean post-processing, application events, and proxy boundaries in a complete container example.",
+          "files": [
+            {
+              "filename": "ContainerInternalsDemo.java",
+              "language": "java",
+              "value": "package training;\n\nimport org.springframework.beans.factory.config.BeanFactoryPostProcessor;\nimport org.springframework.beans.factory.config.BeanPostProcessor;\nimport org.springframework.context.ApplicationEventPublisher;\nimport org.springframework.context.ApplicationListener;\nimport org.springframework.context.PayloadApplicationEvent;\nimport org.springframework.context.annotation.AnnotationConfigApplicationContext;\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\n\npublic class ContainerInternalsDemo {\n    public static class Greeting {\n        private String prefix = \"Hello\";\n        public void setPrefix(String prefix) { this.prefix = prefix; }\n        public String render(String name) { return prefix + \", \" + name; }\n    }\n    @Configuration(proxyBeanMethods = false)\n    static class Config {\n        @Bean static BeanFactoryPostProcessor customizeDefinition() {\n            return factory -> factory.getBeanDefinition(\"greeting\")\n                .getPropertyValues().add(\"prefix\", \"Welcome\");\n        }\n        @Bean static BeanPostProcessor observeInitialization() {\n            return new BeanPostProcessor() {\n                @Override public Object postProcessAfterInitialization(Object bean, String name) {\n                    if (bean instanceof Greeting) System.out.println(\"Initialized \" + name);\n                    return bean;\n                }\n            };\n        }\n        @Bean Greeting greeting() { return new Greeting(); }\n        @Bean ApplicationListener<PayloadApplicationEvent<String>> messages() {\n            return event -> System.out.println(\"Event: \" + event.getPayload());\n        }\n    }\n    public static void main(String[] args) {\n        try (var context = new AnnotationConfigApplicationContext(Config.class)) {\n            System.out.println(context.getBean(Greeting.class).render(\"Mira\"));\n            ApplicationEventPublisher publisher = context;\n            publisher.publishEvent(\"Application ready for training\");\n        }\n    }\n}\n"
+            }
+          ],
+          "result": "The metadata processor replaces the prefix before initialization, the instance processor reports creation, and the listener receives the published string payload.",
+          "discussion": [
+            "Static extension-point bean methods avoid forcing configuration instances to initialize unnecessarily early. The post-processor returns the same bean, but a real infrastructure processor could return a proxy.",
+            "The event is an in-process callback. A process crash can lose the event; use a durable broker/outbox for cross-service delivery guarantees."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not make application correctness depend on private singleton cache fields.",
+        "Long synchronous listeners add latency to the publishing call."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Why does manually constructing a service skip @Transactional behavior?",
+        "The object was never wrapped by container transaction infrastructure. The annotation is metadata; behavior depends on obtaining and calling the managed proxy."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Spring Container internals",
+          "paragraphs": [
+            "The container converts definitions into an object graph through ordered extension stages. Knowing which stage owns metadata, instances, or proxies helps explain why early bean creation bypasses later processing."
+          ]
+        },
+        {
+          "title": "BeanDefinition",
+          "paragraphs": [
+            "BeanDefinition stores construction metadata such as class/factory, scope, property values, and lifecycle information. It is a recipe, not the actual singleton instance."
+          ]
+        },
+        {
+          "title": "BeanDefinitionRegistry",
+          "paragraphs": [
+            "BeanDefinitionRegistry stores and names definitions before instantiation. Registry post-processors can contribute definitions, but must avoid coupling application correctness to private storage details."
+          ]
+        },
+        {
+          "title": "BeanFactoryPostProcessor",
+          "paragraphs": [
+            "BeanFactoryPostProcessor changes definitions or factory metadata before ordinary bean construction. Obtaining normal beans from it can cause premature creation and missing post-processing."
+          ]
+        },
+        {
+          "title": "BeanPostProcessor",
+          "paragraphs": [
+            "BeanPostProcessor participates around instance initialization and may return a wrapper/proxy. The returned object must preserve the intended bean contract and lifecycle assumptions."
+          ]
+        },
+        {
+          "title": "ApplicationContext lifecycle",
+          "paragraphs": [
+            "Context refresh prepares infrastructure, processes definitions, registers processors, creates appropriate singletons, and publishes lifecycle events. Failures must close already allocated managed resources appropriately."
+          ]
+        },
+        {
+          "title": "Dependency resolution",
+          "paragraphs": [
+            "Resolution considers required type, qualifiers, primary status, generic information, optionality, and supported injection forms. Ambiguity should be resolved intentionally instead of relying on accidental bean names."
+          ]
+        },
+        {
+          "title": "Bean instantiation process",
+          "paragraphs": [
+            "Instantiation obtains the raw object through a constructor or factory before dependency population and initialization finish. Publishing it too early can expose invalid partial state."
+          ]
+        },
+        {
+          "title": "Singleton bean registry",
+          "paragraphs": [
+            "The singleton registry coordinates shared instances and creation state within one factory. It is not a distributed singleton coordinator or a guarantee of one instance across multiple contexts."
+          ]
+        },
+        {
+          "title": "Circular dependency resolution",
+          "paragraphs": [
+            "Some dependency forms can use deferred proxies/providers or early references, but constructor cycles generally reveal a design problem. Resolve the ownership graph rather than enabling cycles as a default policy."
+          ]
+        },
+        {
+          "title": "Three-level singleton cache",
+          "paragraphs": [
+            "The often-described three-level cache belongs to particular Spring singleton-creation internals. It is not a stable public abstraction and cannot justify designing around partially initialized objects."
+          ]
+        },
+        {
+          "title": "FactoryBean",
+          "paragraphs": [
+            "FactoryBean produces another managed object; obtaining the factory itself uses a distinct lookup convention. Keep product type information accurate for dependency resolution and conditions."
+          ]
+        },
+        {
+          "title": "ApplicationEventPublisher",
+          "paragraphs": [
+            "ApplicationEventPublisher sends events into the context's event mechanism. Normal in-process publication is not durable messaging and may execute listeners synchronously on the caller's thread."
+          ]
+        },
+        {
+          "title": "ApplicationListener",
+          "paragraphs": [
+            "ApplicationListener handles matching context events. Define failure, execution-time, and ordering expectations; a slow listener can delay publication and startup/shutdown paths."
+          ]
+        },
+        {
+          "title": "Spring Environment",
+          "paragraphs": [
+            "Environment combines profiles and ordered property sources. Inspect the effective environment when a setting differs from its packaged default."
+          ]
+        },
+        {
+          "title": "Property resolution",
+          "paragraphs": [
+            "Property resolution searches ordered sources and converts values at the appropriate binding point. A missing or malformed setting should fail clearly rather than silently using an unsafe fallback."
+          ]
+        },
+        {
+          "title": "JDK dynamic proxy",
+          "paragraphs": [
+            "A JDK proxy implements interfaces and routes intercepted calls through a handler. Code that assumes the proxy is the concrete target class may fail a cast."
+          ]
+        },
+        {
+          "title": "CGLIB proxy",
+          "paragraphs": [
+            "Class-based Spring proxies subclass eligible types. Final classes/methods and inaccessible members limit interception, and constructor/lifecycle behavior must not be confused with normal advised invocation."
+          ]
+        },
+        {
+          "title": "Spring proxy mechanism",
+          "paragraphs": [
+            "Proxy behavior applies when a call crosses the managed proxy boundary. Direct target calls, self-invocation, and manually created objects can bypass advice even when annotations remain visible in source."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

@@ -1,0 +1,227 @@
+{
+  "slug": "roadmap-12-garbage-collection",
+  "title": "Garbage Collection",
+  "category": "Core Java",
+  "description": "Create bounded retention and JFR events while learning garbage collection, memory leaks, and an evidence-based diagnostics workflow.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/java.svg",
+  "imageAlt": "Java compilation and execution diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Reachability and collection algorithms",
+      "paragraphs": [
+        "GC begins from roots such as live thread state, static references reachable through loaded classes, and native handles. An object may be collected when it is no longer strongly reachable. Generational collectors exploit the observation that many objects die young; Eden, survivor regions, promotion, and old generations describe particular collector designs rather than a universal heap layout.",
+        "Marking identifies live data; sweeping reclaims dead regions; compaction moves live objects to reduce fragmentation. Stop-the-world pauses suspend application work for certain phases even when a collector performs other work concurrently. Minor, major, and full GC are collector-dependent diagnostic terms. Serial, Parallel, G1, ZGC, and Shenandoah make different latency, throughput, CPU, and memory tradeoffs; availability depends on the JDK distribution and release."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Diagnose before tuning",
+      "paragraphs": [
+        "A leak is unwanted retention of reachable objects, so a successful GC cannot remove it. Heap dumps reveal retained graphs and dominators; thread dumps reveal blocked, waiting, or hot execution paths. Java Flight Recorder provides low-overhead event recording and Java Mission Control helps inspect recordings. Correlate allocation rate, live-set growth, pause distribution, CPU, and request latency before choosing flags.",
+        "OutOfMemoryError may concern heap, native memory, metaspace, or thread creation. StackOverflowError typically concerns excessive stack depth. Increasing heap cannot fix every memory problem and may worsen pauses or container pressure. Avoid deliberately forcing production outages to demonstrate these conditions."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "RetentionDiagnosticsDemo",
+          "description": "Create bounded retention and JFR events while learning garbage collection, memory leaks, and an evidence-based diagnostics workflow.",
+          "files": [
+            {
+              "filename": "RetentionDiagnosticsDemo.java",
+              "language": "java",
+              "value": "import java.util.ArrayDeque;\nimport java.util.Deque;\nimport jdk.jfr.Event;\nimport jdk.jfr.Label;\nimport jdk.jfr.Name;\n\npublic class RetentionDiagnosticsDemo {\n    @Name(\"training.Batch\")\n    @Label(\"Processed batch\")\n    static class BatchEvent extends Event {\n        @Label(\"Records\") int records;\n        @Label(\"Retained entries\") int retained;\n    }\n    static final class RecentPayloads {\n        private final int capacity;\n        private final Deque<byte[]> values = new ArrayDeque<>();\n        RecentPayloads(int capacity) {\n            if (capacity < 1) throw new IllegalArgumentException(\"Positive capacity required\");\n            this.capacity = capacity;\n        }\n        void add(byte[] value) {\n            if (values.size() == capacity) values.removeFirst();\n            values.addLast(value);\n        }\n        int size() { return values.size(); }\n    }\n    public static void main(String[] args) {\n        RecentPayloads recent = new RecentPayloads(100);\n        for (int batch = 0; batch < 10; batch++) {\n            BatchEvent event = new BatchEvent();\n            event.begin();\n            for (int index = 0; index < 1000; index++) recent.add(new byte[1024]);\n            event.records = 1000;\n            event.retained = recent.size();\n            event.commit();\n        }\n        System.out.println(\"Retained entries: \" + recent.size());\n    }\n}\n"
+            }
+          ],
+          "result": "The retained history remains at 100 entries after 10,000 allocations. Custom events are available when a suitable JFR recording enables them.",
+          "discussion": [
+            "The example limits reachability rather than requesting collection. Discarded arrays become collectible when no other references retain them.",
+            "In a real service, capture representative recordings and inspect allocation hot spots before changing collector settings. A bounded entry count is not a byte budget when payload sizes vary."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Soft references do not guarantee predictable cache hit rates or memory ceilings.",
+        "Do not store heap dumps containing credentials or personal data in public locations."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "GC runs frequently but memory never returns to its previous baseline. What do you check?",
+        "Compare post-GC live-set trends, inspect dominators and roots, and look for growing caches, listeners, queues, and ThreadLocals. Separate retention from high temporary allocation."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Garbage collection fundamentals",
+          "paragraphs": [
+            "GC reclaims unreachable managed objects, not every object the application no longer wants. Reachable but useless entries require a retention-policy fix rather than more frequent collection."
+          ]
+        },
+        {
+          "title": "GC Roots",
+          "paragraphs": [
+            "Roots are starting points for reachability traversal, including relevant live thread state and static/native references. A single root path can retain a much larger object graph."
+          ]
+        },
+        {
+          "title": "Object reachability",
+          "paragraphs": [
+            "Reachability describes paths from roots under reference-strength rules. Setting one variable to null does not prove no other reference retains the object or guarantee immediate collection."
+          ]
+        },
+        {
+          "title": "Young and old generations",
+          "paragraphs": [
+            "Generational designs separate objects by survival behavior to exploit short lifetimes. Details vary by collector/release, so apply collector-specific diagnostics rather than assuming one universal heap layout."
+          ]
+        },
+        {
+          "title": "Eden and Survivor spaces",
+          "paragraphs": [
+            "Eden and survivor areas are concepts in particular generational collectors. Promotion and allocation behavior depend on collector configuration and runtime policy."
+          ]
+        },
+        {
+          "title": "Minor and major garbage collection",
+          "paragraphs": [
+            "Minor/major labels are collector-dependent shorthand for collection scope. Read the actual collector log event rather than assuming identical meanings across JVM releases."
+          ]
+        },
+        {
+          "title": "Full GC",
+          "paragraphs": [
+            "Full GC generally describes a broad collection event, but triggers and behavior depend on the collector. Investigate the cause and live set before simply increasing heap."
+          ]
+        },
+        {
+          "title": "Stop-the-world pauses",
+          "paragraphs": [
+            "A stop-the-world phase pauses application threads for coordinated work. Concurrent collectors reduce some pause work but still have coordination phases and consume CPU capacity."
+          ]
+        },
+        {
+          "title": "Mark and Sweep",
+          "paragraphs": [
+            "Marking discovers live objects; sweeping reclaims unmarked space. Fragmentation and allocation behavior depend on how the collector manages reclaimed regions."
+          ]
+        },
+        {
+          "title": "Mark and Compact",
+          "paragraphs": [
+            "Compaction moves live objects to consolidate free space. The collector must update references or use barriers/indirection according to its implementation."
+          ]
+        },
+        {
+          "title": "Serial GC",
+          "paragraphs": [
+            "Serial collection uses a simple low-thread-count approach suited to some small heaps/workloads. It trades limited parallelism for simpler resource demands."
+          ]
+        },
+        {
+          "title": "Parallel GC",
+          "paragraphs": [
+            "Parallel collection prioritizes throughput using multiple workers during collection phases. Pause-time requirements may make another collector more suitable even when aggregate throughput is strong."
+          ]
+        },
+        {
+          "title": "G1 GC",
+          "paragraphs": [
+            "G1 organizes the heap into regions and selects collection work toward pause goals. Goals are not hard real-time guarantees; retained data and allocation rate still constrain performance."
+          ]
+        },
+        {
+          "title": "ZGC",
+          "paragraphs": [
+            "ZGC targets low pause times with substantial concurrent work. Features, generation modes, and resource tradeoffs depend on the JDK version and should be verified for the deployment."
+          ]
+        },
+        {
+          "title": "Shenandoah GC",
+          "paragraphs": [
+            "Shenandoah performs much collection/compaction work concurrently to reduce pauses. Distribution availability and release-specific options require explicit verification."
+          ]
+        },
+        {
+          "title": "Garbage collection tuning",
+          "paragraphs": [
+            "Tune from measured allocation, live set, pauses, CPU, and container headroom. Change one hypothesis at a time and compare representative latency/throughput rather than copying flag bundles."
+          ]
+        },
+        {
+          "title": "Memory leaks",
+          "paragraphs": [
+            "A memory leak is unwanted retention through valid references. Common sources include unbounded caches, listeners, queues, ThreadLocals, and class loaders."
+          ]
+        },
+        {
+          "title": "OutOfMemoryError",
+          "paragraphs": [
+            "OutOfMemoryError can mean heap, native allocation, metaspace, direct buffers, or thread-resource exhaustion. The message and process/container evidence determine the relevant resource."
+          ]
+        },
+        {
+          "title": "StackOverflowError",
+          "paragraphs": [
+            "StackOverflowError usually means stack depth exhausted through recursion or cyclic call behavior. Increasing heap does not repair recursive termination or necessarily increase thread stack space."
+          ]
+        },
+        {
+          "title": "Heap dump analysis",
+          "paragraphs": [
+            "Heap dumps reveal retained graphs, dominators, and root paths. Compare representative snapshots and protect dumps because they can contain passwords and personal data."
+          ]
+        },
+        {
+          "title": "Thread dump analysis",
+          "paragraphs": [
+            "Thread dumps show stacks and lock/wait states at a moment. Several timed samples help distinguish a transient wait from a persistent deadlock or CPU hot path."
+          ]
+        },
+        {
+          "title": "Java Flight Recorder",
+          "paragraphs": [
+            "JFR records runtime/application events with configurable overhead and retention. Capture representative intervals and correlate allocation, contention, I/O, and request behavior."
+          ]
+        },
+        {
+          "title": "Java Mission Control",
+          "paragraphs": [
+            "JMC helps analyze JFR recordings and related JVM diagnostics. Interpret findings against workload and service objectives instead of treating every highlighted event as a defect."
+          ]
+        },
+        {
+          "title": "JVM performance monitoring",
+          "paragraphs": [
+            "Monitor heap and native memory, GC distributions, allocation, threads, CPU, and application latency together. A single free-memory number cannot explain a production slowdown."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Java 21 API reference",
+      "href": "https://docs.oracle.com/en/java/javase/21/docs/api/index.html"
+    }
+  ]
+}

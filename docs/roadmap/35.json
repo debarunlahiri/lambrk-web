@@ -1,0 +1,191 @@
+{
+  "slug": "roadmap-35-spring-cloud",
+  "title": "Spring Cloud",
+  "category": "Microservices",
+  "description": "Understand discovery, gateway routing, configuration, and resilience while implementing a bounded circuit breaker state machine.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Spring Cloud components and compatibility",
+      "paragraphs": [
+        "Spring Cloud supplies integration projects, not a single runtime feature. Eureka provides service registration/discovery; LoadBalancer chooses service instances; Gateway provides a routing and policy edge; Config centralizes external configuration; OpenFeign offers declarative HTTP clients. Select a Spring Cloud release train compatible with the chosen Boot line and import its BOM rather than assigning random component versions.",
+        "A circuit breaker stops calls after a failure threshold and later probes recovery. Retry repeats a failed attempt, rate limiting constrains arrival, bulkheads isolate concurrency, and time limiters bound waiting. Resilience4j provides these policies, but ordering matters: retry inside a breaker records attempts differently from retry outside it. Fallbacks should disclose degraded behavior rather than inventing successful data."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Capacity and recovery",
+      "paragraphs": [
+        "Discovery can return stale or unhealthy instances and a gateway does not remove the need for service authorization. Central configuration needs availability, audit, and secret handling. Distributed tracing propagates request causality across boundaries; it should not be a reason to trust arbitrary incoming identity headers.",
+        "The standalone example illustrates closed/open/half-open behavior with deterministic time injection. It is intentionally not a replacement for a reviewed resilience library; the simplified synchronized implementation serializes calls and has no rolling statistics or asynchronous cancellation."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "CircuitBreakerDemo",
+          "description": "Understand discovery, gateway routing, configuration, and resilience while implementing a bounded circuit breaker state machine.",
+          "files": [
+            {
+              "filename": "CircuitBreakerDemo.java",
+              "language": "java",
+              "value": "import java.time.Clock;\nimport java.time.Duration;\nimport java.time.Instant;\nimport java.time.ZoneOffset;\nimport java.util.function.Supplier;\n\npublic class CircuitBreakerDemo {\n    static final class Breaker {\n        private final int threshold;\n        private final Duration cooldown;\n        private final Clock clock;\n        private int failures;\n        private Instant retryAt = Instant.MIN;\n        Breaker(int threshold, Duration cooldown, Clock clock) {\n            if (threshold < 1 || cooldown.isNegative()) throw new IllegalArgumentException();\n            this.threshold = threshold; this.cooldown = cooldown; this.clock = clock;\n        }\n        synchronized <T> T call(Supplier<T> operation) {\n            Instant now = clock.instant();\n            if (failures >= threshold && now.isBefore(retryAt)) {\n                throw new IllegalStateException(\"Circuit open\");\n            }\n            try {\n                T result = operation.get();\n                failures = 0;\n                return result;\n            } catch (RuntimeException failure) {\n                failures++;\n                if (failures >= threshold) retryAt = now.plus(cooldown);\n                throw failure;\n            }\n        }\n    }\n    public static void main(String[] args) {\n        Breaker breaker = new Breaker(2, Duration.ofSeconds(30), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));\n        for (int attempt = 0; attempt < 3; attempt++) {\n            try { breaker.call(() -> { throw new IllegalStateException(\"Downstream unavailable\"); }); }\n            catch (IllegalStateException failure) { System.out.println(failure.getMessage()); }\n        }\n    }\n}\n"
+            }
+          ],
+          "result": "The first two attempts report downstream failure; the third is rejected locally because the circuit is open.",
+          "discussion": [
+            "The injected Clock makes cooldown reasoning explicit without sleeps. A real half-open state should bound concurrent probes rather than releasing all callers at once.",
+            "Combine a breaker with a real transport timeout and an appropriate bulkhead. The breaker cannot interrupt a supplier that never returns."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not retry every 4xx response or non-idempotent write.",
+        "Fallback data must have explicit staleness and correctness semantics."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Why can retries make an outage worse?",
+        "They multiply load while capacity is impaired. Bound attempts by the overall deadline, use backoff/jitter, and stop retrying when the operation is not safe or useful."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Spring Cloud architecture",
+          "paragraphs": [
+            "Spring Cloud is a set of projects for configuration, discovery, routing, and resilience. Use the release train matching your Spring Boot version and add only the parts the platform lacks."
+          ]
+        },
+        {
+          "title": "Service discovery",
+          "paragraphs": [
+            "Service discovery finds current instances of a logical service. Kubernetes provides it through Services and DNS, so a separate registry may be unnecessary there."
+          ]
+        },
+        {
+          "title": "Eureka Server",
+          "paragraphs": [
+            "Eureka Server is a service registry that receives registrations and heartbeats. Run replicas, and understand that self-preservation can retain stale instances during network problems."
+          ]
+        },
+        {
+          "title": "Eureka Client",
+          "paragraphs": [
+            "A Eureka client registers its instance and caches the registry. Cached data lags reality, so callers still need timeouts and retries to another instance."
+          ]
+        },
+        {
+          "title": "Spring Cloud Gateway",
+          "paragraphs": [
+            "Spring Cloud Gateway routes requests using predicates and filters. It offers reactive and servlet variants; keep business logic in the services."
+          ]
+        },
+        {
+          "title": "API Gateway pattern",
+          "paragraphs": [
+            "An API gateway is a single entry point for routing and shared policies such as TLS, authentication, and limits. Make it highly available and avoid turning it into a monolith."
+          ]
+        },
+        {
+          "title": "Spring Cloud Config",
+          "paragraphs": [
+            "Spring Cloud Config serves externalized configuration from backends such as Git. Protect secrets and define whether clients fail at startup when it is unreachable."
+          ]
+        },
+        {
+          "title": "Centralized configuration",
+          "paragraphs": [
+            "Centralized configuration manages settings across environments with history and review. Validate changes and roll them out gradually, because one bad value can affect many services."
+          ]
+        },
+        {
+          "title": "Spring Cloud LoadBalancer",
+          "paragraphs": [
+            "Spring Cloud LoadBalancer chooses an instance on the client side. Combine it with health information and consider retry behavior across instances."
+          ]
+        },
+        {
+          "title": "OpenFeign",
+          "paragraphs": [
+            "OpenFeign integrates declarative clients with discovery and load balancing. Configure connect and read timeouts and decode errors into meaningful exceptions."
+          ]
+        },
+        {
+          "title": "Distributed tracing",
+          "paragraphs": [
+            "Tracing across Spring services uses Micrometer Tracing with an OpenTelemetry or Brave bridge. Spring Cloud Sleuth does not support Spring Boot 3."
+          ]
+        },
+        {
+          "title": "Resilience4j",
+          "paragraphs": [
+            "Resilience4j provides circuit breaker, retry, rate limiter, bulkhead, and time limiter components. Configure each from measured behavior and watch the order in which they wrap a call."
+          ]
+        },
+        {
+          "title": "Circuit Breaker",
+          "paragraphs": [
+            "A circuit breaker stops calls after failure or slow-call rates pass a threshold, then allows trial calls when half open. It protects capacity rather than fixing the dependency."
+          ]
+        },
+        {
+          "title": "Retry",
+          "paragraphs": [
+            "Retry repeats a failed call for transient errors. Use a small limit, exponential backoff with jitter, and only idempotent operations, within an overall deadline."
+          ]
+        },
+        {
+          "title": "Rate Limiter",
+          "paragraphs": [
+            "A rate limiter restricts calls within a period. Resilience4j limits are per instance, so a global quota needs shared enforcement."
+          ]
+        },
+        {
+          "title": "Bulkhead",
+          "paragraphs": [
+            "A bulkhead caps concurrent work for a dependency so it cannot consume all threads or connections. Decide whether excess calls wait briefly or fail fast."
+          ]
+        },
+        {
+          "title": "Time Limiter",
+          "paragraphs": [
+            "A time limiter bounds how long an asynchronous result may take. Timing out may not stop the underlying work, so also set client socket timeouts."
+          ]
+        },
+        {
+          "title": "Fallback mechanisms",
+          "paragraphs": [
+            "A fallback returns an alternative when a call fails, such as cached or reduced data. Make degraded results visible and never fabricate success for a write."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

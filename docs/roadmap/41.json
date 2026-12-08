@@ -1,0 +1,244 @@
+{
+  "slug": "roadmap-41-docker-and-kubernetes",
+  "title": "Docker and Kubernetes",
+  "category": "DevOps and Cloud",
+  "description": "Package a Java service with a multi-stage image and define a Kubernetes deployment with probes, resource budgets, and rolling updates.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Container boundaries",
+      "paragraphs": [
+        "An image is a layered filesystem/configuration artifact; a container is an isolated running instance sharing the host kernel. A Dockerfile defines the image, multi-stage builds separate tooling from runtime, Compose coordinates local services, volumes persist selected data, and networks control connectivity. Do not write durable database state only into a replaceable application container filesystem.",
+        "Kubernetes schedules Pods, Deployments manage rollout through ReplicaSets, Services provide stable routing, and Ingress integrates external HTTP routing through a controller. ConfigMaps hold non-secret configuration; Secrets are not automatically encrypted merely because values are base64-encoded. Namespaces scope resources, StatefulSets support stable identities, DaemonSets run node-associated agents, and persistent volumes represent storage integration."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Operate within budgets",
+      "paragraphs": [
+        "Requests influence scheduling and limits constrain resource usage; poor CPU limits can throttle latency while heap settings that ignore native memory can trigger container kills. HPA reacts to configured metrics and requires metrics infrastructure. Rolling, blue-green, and canary deployments offer different traffic and rollback controls. Helm templates resource definitions but does not validate every operational assumption.",
+        "The sample uses the Boot scaffold’s health probes. It references a placeholder registry image and a pre-existing service account policy; replace those with reviewed deployment inputs. The Dockerfile is example source and is not built here."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "Dockerfile",
+          "description": "Package a Java service with a multi-stage image and define a Kubernetes deployment with probes, resource budgets, and rolling updates.",
+          "files": [
+            {
+              "filename": "Dockerfile",
+              "language": "dockerfile",
+              "value": "FROM maven:3.9-eclipse-temurin-21 AS build\nWORKDIR /workspace\nCOPY pom.xml .\nRUN mvn --batch-mode dependency:go-offline\nCOPY src ./src\nRUN mvn --batch-mode verify\n\nFROM eclipse-temurin:21-jre\nWORKDIR /app\nRUN groupadd --system app && useradd --system --gid app app\nCOPY --from=build --chown=app:app /workspace/target/catalog-training-1.0.0.jar /app/service.jar\nUSER app\nEXPOSE 8080\nENTRYPOINT [\"java\", \"-XX:MaxRAMPercentage=65\", \"-jar\", \"/app/service.jar\"]\n"
+            },
+            {
+              "filename": "deployment.yml",
+              "language": "yaml",
+              "value": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: catalog\nspec:\n  replicas: 2\n  selector:\n    matchLabels: {app: catalog}\n  strategy:\n    type: RollingUpdate\n    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}\n  template:\n    metadata:\n      labels: {app: catalog}\n    spec:\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 10001\n        runAsGroup: 10001\n        fsGroup: 10001\n      containers:\n        - name: catalog\n          image: registry.example.com/catalog:reviewed-commit\n          ports:\n            - containerPort: 8080\n          resources:\n            requests: {cpu: 250m, memory: 256Mi}\n            limits: {cpu: '1', memory: 512Mi}\n          startupProbe:\n            httpGet: {path: /actuator/health/liveness, port: 8080}\n            failureThreshold: 30\n            periodSeconds: 2\n          readinessProbe:\n            httpGet: {path: /actuator/health/readiness, port: 8080}\n          livenessProbe:\n            httpGet: {path: /actuator/health/liveness, port: 8080}\n          securityContext:\n            allowPrivilegeEscalation: false\n            capabilities: {drop: [ALL]}\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: catalog\nspec:\n  selector: {app: catalog}\n  ports:\n    - port: 80\n      targetPort: 8080\n"
+            }
+          ],
+          "result": "The manifest describes two non-root catalog replicas behind a Service, with startup/readiness/liveness checks and a rolling replacement policy.",
+          "discussion": [
+            "The startup probe allows initialization before liveness restarts begin. Readiness controls traffic admission separately from the decision to restart.",
+            "The Docker runtime user and Kubernetes numeric UID should be aligned in a real image; this example’s jar is world-readable and does not require write access. Pin base-image digests and provide a writable temporary directory if enforcing a read-only root filesystem."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not store database passwords inside an image layer.",
+        "A rollout with maxUnavailable=0 still needs enough cluster capacity for the surge pod."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Why does setting heap to the container memory limit cause OOM kills?",
+        "The JVM also needs metaspace, stacks, direct buffers, code cache, and native allocations. Leave measured headroom and observe actual container memory."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Docker architecture",
+          "paragraphs": [
+            "Docker uses a client and a daemon that builds images and runs containers through lower-level runtimes. Containers share the host kernel, so they are not virtual machines."
+          ]
+        },
+        {
+          "title": "Docker images",
+          "paragraphs": [
+            "An image is a read-only layered package of filesystem and metadata. Pin versions or digests, keep it small, and scan it."
+          ]
+        },
+        {
+          "title": "Docker containers",
+          "paragraphs": [
+            "A container is a running isolated process created from an image with a writable layer. Treat it as replaceable."
+          ]
+        },
+        {
+          "title": "Dockerfile",
+          "paragraphs": [
+            "A Dockerfile describes how to build an image. Order stable layers first, use .dockerignore, run as a non-root user, and keep secrets out of layers."
+          ]
+        },
+        {
+          "title": "Multi-stage builds",
+          "paragraphs": [
+            "Multi-stage builds compile in one stage and copy only results into a runtime stage. The final image excludes build tools."
+          ]
+        },
+        {
+          "title": "Docker Compose",
+          "paragraphs": [
+            "Docker Compose describes multi-container applications in YAML for development and simple deployments. Add health checks, since start order alone does not mean readiness."
+          ]
+        },
+        {
+          "title": "Docker volumes",
+          "paragraphs": [
+            "Volumes persist data outside a container's writable layer. They still need backups."
+          ]
+        },
+        {
+          "title": "Docker networking",
+          "paragraphs": [
+            "Container networks connect services by name and publish selected ports to the host. Expose only what is required."
+          ]
+        },
+        {
+          "title": "Kubernetes architecture",
+          "paragraphs": [
+            "Kubernetes has a control plane with API server, etcd, scheduler, and controllers, plus nodes running kubelet and a container runtime. Controllers reconcile actual with desired state."
+          ]
+        },
+        {
+          "title": "Pods",
+          "paragraphs": [
+            "A Pod is the smallest deployable unit, holding containers that share network and volumes. Pods are disposable and get new IP addresses when replaced."
+          ]
+        },
+        {
+          "title": "Deployments",
+          "paragraphs": [
+            "A Deployment manages stateless replicas and rolling updates through ReplicaSets, with rollback history."
+          ]
+        },
+        {
+          "title": "ReplicaSets",
+          "paragraphs": [
+            "A ReplicaSet maintains a desired number of matching Pods. Normally manage it through a Deployment."
+          ]
+        },
+        {
+          "title": "Services",
+          "paragraphs": [
+            "A Service gives a stable address and load balancing for Pods selected by labels. Types include ClusterIP, NodePort, and LoadBalancer."
+          ]
+        },
+        {
+          "title": "Ingress",
+          "paragraphs": [
+            "Ingress defines HTTP routing from outside the cluster and needs an ingress controller. The Gateway API is its more expressive successor."
+          ]
+        },
+        {
+          "title": "ConfigMaps",
+          "paragraphs": [
+            "ConfigMaps hold non-secret configuration as files or environment variables. Environment variables do not update in a running container."
+          ]
+        },
+        {
+          "title": "Secrets",
+          "paragraphs": [
+            "Secrets hold sensitive values but are only Base64-encoded in manifests. Enable encryption at rest and restrict access with RBAC."
+          ]
+        },
+        {
+          "title": "Namespaces",
+          "paragraphs": [
+            "Namespaces scope names, quotas, and access rules. They are not complete isolation without network and security policies."
+          ]
+        },
+        {
+          "title": "StatefulSets",
+          "paragraphs": [
+            "StatefulSets give Pods stable names, storage, and ordered operations. They do not configure database replication for you."
+          ]
+        },
+        {
+          "title": "DaemonSets",
+          "paragraphs": [
+            "DaemonSets run a Pod on each eligible node, typically for logging, monitoring, or networking agents."
+          ]
+        },
+        {
+          "title": "Persistent volumes",
+          "paragraphs": [
+            "A PersistentVolume is cluster storage claimed through a PersistentVolumeClaim. Check access modes and reclaim policy."
+          ]
+        },
+        {
+          "title": "Horizontal Pod Autoscaler",
+          "paragraphs": [
+            "The Horizontal Pod Autoscaler changes replica count from metrics such as CPU or custom values. CPU utilization targets require resource requests."
+          ]
+        },
+        {
+          "title": "Rolling deployments",
+          "paragraphs": [
+            "Rolling updates replace Pods gradually under maxSurge and maxUnavailable. Old and new versions run together, so contracts must be compatible."
+          ]
+        },
+        {
+          "title": "Blue-green deployments",
+          "paragraphs": [
+            "Blue-green deployment runs two environments and switches traffic. It allows quick reversal, but shared data changes still need compatibility."
+          ]
+        },
+        {
+          "title": "Canary deployments",
+          "paragraphs": [
+            "Canary deployment sends a small share of traffic to a new version and expands based on measurements. Define abort criteria beforehand."
+          ]
+        },
+        {
+          "title": "Helm",
+          "paragraphs": [
+            "Helm packages Kubernetes manifests as versioned charts with templates and values. Review rendered output and note that rollback does not reverse data changes."
+          ]
+        },
+        {
+          "title": "Resource limits and requests",
+          "paragraphs": [
+            "Requests guide scheduling and limits cap use. Exceeding memory limits kills the container, while CPU limits throttle it; size the JVM to fit."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

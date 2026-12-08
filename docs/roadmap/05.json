@@ -1,0 +1,275 @@
+{
+  "slug": "roadmap-05-collections-framework",
+  "title": "Collections Framework",
+  "category": "Core Java",
+  "description": "Build a stock reservation index and compare collection behavior, ordering, hashing, and iteration costs.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/java.svg",
+  "imageAlt": "Java compilation and execution diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Choose structures by operations",
+      "paragraphs": [
+        "Collection is the root interface for many element containers; Collections is a utility class. Iterable supplies an Iterator. List retains positional order, Set enforces uniqueness, Queue models processing order, and Map associates keys and values. ArrayList stores a resizable array with constant-time indexed reads and amortized constant-time appends; inserting in the middle shifts elements. LinkedList uses nodes, so indexed reads walk links and incur allocation overhead.",
+        "HashMap uses hash-derived buckets and equality checks, resizes around its capacity/load-factor threshold, and can treeify sufficiently populated buckets under implementation-specific conditions. HashSet uses a hash-backed membership model. LinkedHashMap and LinkedHashSet retain defined encounter order; TreeMap and TreeSet use ordered comparisons backed by balanced trees, giving logarithmic basic operations. A comparator that considers unequal domain values identical can collapse entries."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Special-purpose and concurrent choices",
+      "paragraphs": [
+        "EnumMap specializes enum keys; IdentityHashMap uses reference identity; WeakHashMap has weak keys and is unsuitable when entries must remain reliably available. PriorityQueue exposes the priority head but does not iterate in sorted order. ArrayDeque is usually a better stack or queue choice than legacy Stack. Vector, Stack, and Hashtable have legacy synchronization semantics, not an automatic compound-operation safety guarantee.",
+        "Fail-fast iterators detect some structural changes on a best-effort basis; ConcurrentModificationException is not a synchronization strategy. The phrase fail-safe is informal: concurrent collections may use weakly consistent or snapshot iterators with different guarantees. Unmodifiable views can still reflect backing mutations; List.copyOf creates an unmodifiable shallow snapshot. Synchronized wrappers still require locking around compound actions and iteration."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "StockIndexDemo",
+          "description": "Build a stock reservation index and compare collection behavior, ordering, hashing, and iteration costs.",
+          "files": [
+            {
+              "filename": "StockIndexDemo.java",
+              "language": "java",
+              "value": "import java.util.ArrayDeque;\nimport java.util.ArrayList;\nimport java.util.Comparator;\nimport java.util.HashMap;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.PriorityQueue;\nimport java.util.TreeMap;\n\npublic class StockIndexDemo {\n    record Request(String sku, int quantity, int priority) {}\n    static final class Inventory {\n        private final Map<String, Integer> stock = new HashMap<>();\n        private final ArrayDeque<String> audit = new ArrayDeque<>();\n        void receive(String sku, int quantity) {\n            if (quantity < 1) throw new IllegalArgumentException(\"Positive quantity required\");\n            stock.merge(sku, quantity, Math::addExact);\n        }\n        boolean reserve(Request request) {\n            if (request.quantity() < 1) throw new IllegalArgumentException(\"Invalid quantity\");\n            int current = stock.getOrDefault(request.sku(), 0);\n            if (current < request.quantity()) return false;\n            stock.put(request.sku(), current - request.quantity());\n            audit.addLast(request.sku() + \":\" + request.quantity());\n            return true;\n        }\n        Map<String, Integer> sortedSnapshot() { return new TreeMap<>(stock); }\n        List<String> auditSnapshot() { return new ArrayList<>(audit); }\n    }\n    public static void main(String[] args) {\n        Inventory inventory = new Inventory();\n        inventory.receive(\"BOOK\", 5);\n        inventory.receive(\"PEN\", 10);\n        PriorityQueue<Request> queue = new PriorityQueue<>(\n            Comparator.comparingInt(Request::priority).reversed()\n                .thenComparing(Request::sku));\n        queue.addAll(List.of(new Request(\"BOOK\", 2, 1), new Request(\"BOOK\", 4, 9)));\n        while (!queue.isEmpty()) {\n            Request request = queue.poll();\n            System.out.println(request + \" accepted=\" + inventory.reserve(request));\n        }\n        System.out.println(inventory.sortedSnapshot());\n        System.out.println(inventory.auditSnapshot());\n    }\n}\n"
+            }
+          ],
+          "result": "The priority-9 request reserves four books; the next request is rejected. The sorted snapshot contains BOOK=1 and PEN=10.",
+          "discussion": [
+            "The map supports expected constant-time lookup and the heap provides logarithmic insertion/removal. Copying to TreeMap pays a sorting cost only when a sorted report is requested.",
+            "This inventory is deliberately single-threaded. Replacing HashMap with ConcurrentHashMap alone would not make its multi-step reservation and audit update atomic."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Mutable map keys can become unreachable through normal lookup after their hash changes.",
+        "Do not assume HashMap iteration order or PriorityQueue traversal order."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Why does changing the map to a concurrent map not fix overselling?",
+        "Reading stock, checking it, and writing a new value form a compound operation. Use a suitable atomic map operation for one key, a lock for a compound in-memory invariant, or a database transaction for durable inventory."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Collection vs Collections",
+          "paragraphs": [
+            "Collection is an interface for element groups; Collections is a utility class. Map belongs to the framework but is not a Collection subtype because it models key/value associations."
+          ]
+        },
+        {
+          "title": "Iterable and Iterator",
+          "paragraphs": [
+            "Iterable supplies an iterator for traversal; Iterator tracks traversal and optional removal. Use its documented remove operation when supported rather than structurally editing the backing collection during iteration."
+          ]
+        },
+        {
+          "title": "List, Set, Queue and Map",
+          "paragraphs": [
+            "List provides indexed order, Set uniqueness, Queue head-oriented processing, and Map key/value lookup. Choose based on required operations and ordering rather than using ArrayList for every problem."
+          ]
+        },
+        {
+          "title": "ArrayList",
+          "paragraphs": [
+            "ArrayList uses a growable array with fast indexed reads and amortized append. Middle insertion/removal shifts elements; excess capacity and large retained references affect memory costs."
+          ]
+        },
+        {
+          "title": "LinkedList",
+          "paragraphs": [
+            "LinkedList uses linked nodes and supports deque operations. Indexed access requires traversal, and node allocation plus poor locality often outweighs theoretical constant-time insertion after an already located node."
+          ]
+        },
+        {
+          "title": "Vector",
+          "paragraphs": [
+            "Vector is a legacy synchronized resizable array. Individual method synchronization does not make a check-then-act sequence atomic; prefer an intentionally chosen modern collection and concurrency boundary."
+          ]
+        },
+        {
+          "title": "Stack",
+          "paragraphs": [
+            "Stack is a legacy Vector-based LIFO class. ArrayDeque normally provides a clearer modern stack API, while bounded or concurrent stacks require their own capacity and synchronization choices."
+          ]
+        },
+        {
+          "title": "HashSet",
+          "paragraphs": [
+            "HashSet enforces uniqueness using hashing and equality. Expected membership cost is constant, but iteration order is unspecified and mutable hash-participating element state can break membership checks."
+          ]
+        },
+        {
+          "title": "LinkedHashSet",
+          "paragraphs": [
+            "LinkedHashSet combines unique membership with defined encounter order. It costs additional linkage state and is useful when deterministic iteration matters without sorted comparisons."
+          ]
+        },
+        {
+          "title": "TreeSet",
+          "paragraphs": [
+            "TreeSet maintains comparison order with logarithmic operations. Comparator equality controls uniqueness, so a comparator inconsistent with equals can produce surprising set behavior."
+          ]
+        },
+        {
+          "title": "HashMap",
+          "paragraphs": [
+            "HashMap associates keys with values using hashing and equality. It allows null under its contract but provides no concurrent compound-operation guarantees or encounter-order promise."
+          ]
+        },
+        {
+          "title": "LinkedHashMap",
+          "paragraphs": [
+            "LinkedHashMap adds encounter ordering and can use access order for an LRU-style structure. Access-order reads modify ordering state, so apparently read-only concurrent access still needs coordination."
+          ]
+        },
+        {
+          "title": "TreeMap",
+          "paragraphs": [
+            "TreeMap keeps keys ordered through balanced-tree comparisons. Navigation operations support predecessor/successor and ranges; comparisons must define a stable, transitive order."
+          ]
+        },
+        {
+          "title": "Hashtable",
+          "paragraphs": [
+            "Hashtable is a legacy synchronized map with different null restrictions from HashMap. Its per-operation synchronization does not replace an explicit policy for compound changes."
+          ]
+        },
+        {
+          "title": "WeakHashMap",
+          "paragraphs": [
+            "WeakHashMap does not strongly retain its keys, so entries can disappear after collection. Values that strongly refer back to keys can defeat the intended reclamation behavior."
+          ]
+        },
+        {
+          "title": "IdentityHashMap",
+          "paragraphs": [
+            "IdentityHashMap compares keys using == rather than equals. Use it for identity-based graph traversal or infrastructure, not ordinary value-based business identifiers."
+          ]
+        },
+        {
+          "title": "EnumMap",
+          "paragraphs": [
+            "EnumMap specializes storage for one enum key type and iterates in enum declaration order. It is compact and explicit when the key universe is fixed by the enum."
+          ]
+        },
+        {
+          "title": "PriorityQueue",
+          "paragraphs": [
+            "PriorityQueue gives efficient access to the priority head, normally logarithmic insertion/removal. Iteration is not sorted, and equal-priority scheduling needs a deliberate tie-breaker if order matters."
+          ]
+        },
+        {
+          "title": "ArrayDeque",
+          "paragraphs": [
+            "ArrayDeque is an array-backed double-ended queue suitable for stacks and FIFO queues. It forbids null and is neither bounded nor automatically thread-safe."
+          ]
+        },
+        {
+          "title": "Comparable vs Comparator",
+          "paragraphs": [
+            "Comparable defines a type's natural ordering; Comparator defines an external ordering policy. Compose comparators and use comparison helpers rather than subtraction that can overflow."
+          ]
+        },
+        {
+          "title": "Fail-fast vs fail-safe terminology",
+          "paragraphs": [
+            "Fail-fast means best-effort detection of certain illegal structural changes. Fail-safe is informal; snapshot and weakly consistent iterators provide distinct documented behaviors rather than one universal alternative."
+          ]
+        },
+        {
+          "title": "ConcurrentModificationException",
+          "paragraphs": [
+            "ConcurrentModificationException can arise in one thread that edits a collection while iterating. It is not proof of concurrent execution and must not be used as a race detector."
+          ]
+        },
+        {
+          "title": "Internal working of HashMap",
+          "paragraphs": [
+            "HashMap spreads hashes into buckets, compares candidate keys, and stores entries. Capacity growth and collision representation are implementation details; code against Map contracts rather than private layouts."
+          ]
+        },
+        {
+          "title": "Hash collisions",
+          "paragraphs": [
+            "A collision occurs when distinct keys map to the same hash/bucket. Correct equals checks preserve correctness; pathological key distributions can increase traversal and CPU costs."
+          ]
+        },
+        {
+          "title": "HashMap resizing and treeification",
+          "paragraphs": [
+            "Resizing redistributes entries as capacity grows. Some HotSpot-library HashMap implementations treeify sufficiently populated buckets only with adequate table capacity; exact thresholds are not API guarantees."
+          ]
+        },
+        {
+          "title": "Load factor and initial capacity",
+          "paragraphs": [
+            "Load factor controls the resize threshold relative to capacity. Pre-sizing can avoid repeated growth, but excessive initial capacity wastes memory and can affect traversal costs."
+          ]
+        },
+        {
+          "title": "Internal working of ArrayList",
+          "paragraphs": [
+            "ArrayList tracks size separately from backing capacity and copies references when growth requires a new array. Removing elements clears references so the list no longer retains those objects unnecessarily."
+          ]
+        },
+        {
+          "title": "Internal working of TreeMap",
+          "paragraphs": [
+            "TreeMap uses a red-black tree to maintain ordered search with bounded height. Range views are backed by the map and have their own key-bound restrictions."
+          ]
+        },
+        {
+          "title": "Red-Black Tree",
+          "paragraphs": [
+            "A red-black tree balances through color invariants, rotations, and recoloring. Its logarithmic height bounds search/update costs without requiring a perfectly balanced shape."
+          ]
+        },
+        {
+          "title": "Immutable collections",
+          "paragraphs": [
+            "Factory-created unmodifiable collections reject structural mutation, but referenced elements can remain mutable. Distinguish a snapshot from an unmodifiable view over a changing backing collection."
+          ]
+        },
+        {
+          "title": "Synchronized collections",
+          "paragraphs": [
+            "Synchronized wrappers guard documented operations with a mutex. Iteration and multi-operation invariants often require synchronizing on the wrapper for the whole sequence."
+          ]
+        },
+        {
+          "title": "Time and space complexity of collections",
+          "paragraphs": [
+            "Complexity depends on operation and implementation: hash lookup is expected constant time, tree lookup logarithmic, and list middle shifts linear. Include memory, locality, allocation, and concurrency overhead in real comparisons."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Java 21 API reference",
+      "href": "https://docs.oracle.com/en/java/javase/21/docs/api/index.html"
+    }
+  ]
+}

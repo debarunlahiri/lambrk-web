@@ -1,0 +1,160 @@
+{
+  "slug": "roadmap-13-modern-java-features",
+  "title": "Modern Java Features",
+  "category": "Core Java",
+  "description": "Use records, sealed hierarchies, pattern matching, modern HTTP APIs, and sequenced collections with a Java 21 baseline.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/java.svg",
+  "imageAlt": "Java compilation and execution diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Feature progression and compatibility",
+      "paragraphs": [
+        "Java 8 introduced lambdas, streams, Optional, and the modern date/time API. Java 9 introduced the module system, which adds explicit readability and exports beyond the classpath. Java 10 var infers a local variable type without introducing dynamic typing. Java 11 added the standardized HTTP client and useful String APIs. Migration must also consider removed components, libraries, build plugins, reflection access, and runtime flags.",
+        "Switch expressions produce values; text blocks improve multiline literals without eliminating escaping rules. Records describe transparent data carriers, sealed types restrict direct implementations, and pattern matching can destructure records and narrow types. Java 21 includes record patterns, pattern matching for switch, virtual threads, and sequenced collections. Preview features require explicit enablement and should not be silently mixed into a non-preview example."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Model closed alternatives",
+      "paragraphs": [
+        "Use a sealed hierarchy when the alternatives form a deliberately closed domain. An exhaustive switch makes additions visible to consumers during compilation. Records generate accessors and value operations, but mutable referenced components still require defensive copying. Sequenced collections provide first/last and reversed views with implementation-specific mutation support."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "ModernJavaDemo",
+          "description": "Use records, sealed hierarchies, pattern matching, modern HTTP APIs, and sequenced collections with a Java 21 baseline.",
+          "files": [
+            {
+              "filename": "ModernJavaDemo.java",
+              "language": "java",
+              "value": "import java.net.URI;\nimport java.net.http.HttpClient;\nimport java.net.http.HttpRequest;\nimport java.time.Duration;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.SequencedCollection;\n\npublic class ModernJavaDemo {\n    sealed interface Result permits Success, Failure {}\n    record Success(String value) implements Result {}\n    record Failure(int code, String message) implements Result {}\n    static String render(Result result) {\n        return switch (result) {\n            case Success(var value) -> \"Accepted: \" + value;\n            case Failure(var code, var message) -> \"Rejected \" + code + \": \" + message;\n        };\n    }\n    static HttpRequest request(URI endpoint) {\n        return HttpRequest.newBuilder(endpoint)\n            .timeout(Duration.ofSeconds(2))\n            .header(\"Accept\", \"application/json\")\n            .GET().build();\n    }\n    public static void main(String[] args) {\n        SequencedCollection<String> stages = new ArrayList<>(List.of(\"parse\", \"validate\", \"save\"));\n        stages.addFirst(\"receive\");\n        System.out.println(stages.getFirst());\n        System.out.println(stages.reversed());\n        System.out.println(render(new Success(\"order-1\")));\n        System.out.println(render(new Failure(409, \"Already exists\")));\n        String json = \"\"\"\n            {\"feature\":\"records\",\"release\":21}\n            \"\"\";\n        System.out.println(json.strip());\n        try (HttpClient client = HttpClient.newBuilder()\n                .connectTimeout(Duration.ofSeconds(1)).build()) {\n            HttpRequest prepared = request(URI.create(\"https://example.com/api/orders\"));\n            System.out.println(prepared.method() + \" \" + prepared.uri());\n        }\n    }\n}\n"
+            }
+          ],
+          "result": "The stages are printed in normal and reversed encounter order, both Result cases are rendered, and an HTTP request is prepared without sending network traffic.",
+          "discussion": [
+            "The switch uses Java 21 record patterns and exhaustiveness over the sealed Result hierarchy. No default branch hides a newly added alternative.",
+            "The HTTP client has a connect timeout and the request has a separate request timeout. The example does not send the request; real integrations also need status validation and bounded response handling."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not claim var changes the static type system.",
+        "A reversed collection can be a view, not an independent copy."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "How do you migrate a Java 8 application to 21 safely?",
+        "Inventory dependencies and unsupported APIs, update build tooling, establish behavior checks, migrate in controlled stages, and compare production telemetry. Syntax changes are only one part of migration."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Java 8 features",
+          "paragraphs": [
+            "Java 8 added lambdas, method references, streams, Optional, default methods, and java.time. These features support compositional APIs but do not make side effects or concurrency automatically safe."
+          ]
+        },
+        {
+          "title": "Java 9 module system",
+          "paragraphs": [
+            "JPMS defines module readability, exports, and optional reflective opens. It strengthens boundaries beyond packages and can reveal reflective-access assumptions during migration."
+          ]
+        },
+        {
+          "title": "Java 10 local variable type inference",
+          "paragraphs": [
+            "var infers a local variable's static type from its initializer. It does not permit uninitialized declarations or turn the variable into a dynamically typed slot."
+          ]
+        },
+        {
+          "title": "Java 11 HTTP Client and String APIs",
+          "paragraphs": [
+            "The standard HTTP client supports modern HTTP interactions and async results; String additions simplify common text operations. Still define deadlines, payload limits, and encoding expectations explicitly."
+          ]
+        },
+        {
+          "title": "Switch expressions",
+          "paragraphs": [
+            "Switch expressions return a value and improve exhaustive branch reasoning. Use yield where a block must produce a value, and distinguish expression completion from loop break behavior."
+          ]
+        },
+        {
+          "title": "Text blocks",
+          "paragraphs": [
+            "Text blocks express multiline strings with controlled indentation and newline handling. They improve readability but do not automatically parameterize SQL or validate embedded JSON."
+          ]
+        },
+        {
+          "title": "Records",
+          "paragraphs": [
+            "Records generate component accessors, constructors, equality, hashing, and string representation. Mutable components still require defensive ownership and carefully chosen equality semantics."
+          ]
+        },
+        {
+          "title": "Sealed classes",
+          "paragraphs": [
+            "Sealed types restrict direct permitted implementations. They suit a closed domain and support exhaustive consumers, but are less appropriate for an intentionally open plugin ecosystem."
+          ]
+        },
+        {
+          "title": "Pattern matching",
+          "paragraphs": [
+            "Pattern matching combines a shape/type test with binding. Exhaustiveness, null handling, and dominance rules must match the language release rather than assumed preview syntax."
+          ]
+        },
+        {
+          "title": "Record patterns",
+          "paragraphs": [
+            "Record patterns destructure record components in supported contexts. They expose the record's structural contract, so changing its component model affects consuming patterns."
+          ]
+        },
+        {
+          "title": "Virtual threads",
+          "paragraphs": [
+            "Java 21 virtual threads simplify many blocking workflows. Bound scarce resources separately and do not confuse task concurrency with CPU parallel speedup."
+          ]
+        },
+        {
+          "title": "Sequenced collections",
+          "paragraphs": [
+            "Sequenced collection APIs expose first/last access and reverse encounter order. Returned reversed structures may be backed views, so mutation and ownership need documentation."
+          ]
+        },
+        {
+          "title": "Modern Java migration strategies",
+          "paragraphs": [
+            "Inventory dependencies, removed APIs, build support, reflection, flags, and performance behavior. Migrate with controlled verification and observability rather than only replacing source syntax."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Java 21 API reference",
+      "href": "https://docs.oracle.com/en/java/javase/21/docs/api/index.html"
+    }
+  ]
+}

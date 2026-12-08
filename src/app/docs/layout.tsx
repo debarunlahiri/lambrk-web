@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, BookOpen } from "lucide-react";
-import { codebooks, topicGuides } from "../../../docs";
+import { topicGuides } from "../../../docs";
+import TopicSubtopics from "./TopicSubtopics";
+import ActiveTopic from "./ActiveTopic";
 import "./docs.css";
 
 export const metadata: Metadata = {
@@ -11,12 +13,13 @@ export const metadata: Metadata = {
     template: "%s | Lambrk Docs",
   },
   description:
-    "Detailed Java, Spring Boot, React, and Angular guides, plus explained DSA programs, dry runs, complexity, and coding assessments.",
+    "Detailed Java, Spring Boot, React, and Angular guides, plus explained DSA programs, dry runs, and complexity.",
 };
 
 export default function DocsLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="docs-site">
+      <ActiveTopic />
       <a className="docs-skip" href="#docs-content">
         Skip to content
       </a>
@@ -41,19 +44,9 @@ export default function DocsLayout({ children }: { children: React.ReactNode }) 
           <p className="docs-nav-label">Explore the stack</p>
           <nav aria-label="Documentation topics">
             {topicGuides.map((guide) => (
-              <Link key={guide.slug} href={`/docs/${guide.slug}`}>
-                <span>{guide.title}</span>
-                <small>{guide.category}</small>
-              </Link>
-            ))}
-          </nav>
-          <p className="docs-nav-label">Coding & DSA codebooks</p>
-          <nav aria-label="Coding and DSA codebooks">
-            {codebooks.map((guide) => (
-              <Link key={guide.slug} href={`/docs/${guide.slug}`}>
-                <span>{guide.title}</span>
-                <small>{guide.sections.length} explained sections</small>
-              </Link>
+              <div className="docs-nav-topic" key={guide.slug}>
+                <TopicSubtopics guide={guide} sidebar />
+              </div>
             ))}
           </nav>
           <p className="docs-sidebar-note">

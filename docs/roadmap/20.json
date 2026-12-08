@@ -1,0 +1,338 @@
+{
+  "slug": "roadmap-20-spring-aop",
+  "title": "Spring AOP",
+  "category": "Spring Framework",
+  "description": "Create an around aspect that measures a real service invocation while preserving its result and failures.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "AOP vocabulary in one call path",
+      "paragraphs": [
+        "A cross-cutting concern affects many operations without belonging to their business policy. An aspect packages advice; a pointcut selects join points; Spring proxy-based AOP generally advises method execution on managed beans. Before advice runs before invocation, after/finally advice runs on completion, after-returning observes success, and after-throwing observes failures. Around advice controls invocation and must call proceed when the operation should execute.",
+        "Weaving connects aspects with advised code. Spring proxy AOP is different from AspectJ compile-time or load-time weaving: self-invocation and non-proxied calls are central limitations. JDK and class-based proxies have different type and final-method restrictions."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Instrumentation without changing policy",
+      "paragraphs": [
+        "Measure durations using a monotonic clock, avoid logging secrets or full request bodies, and preserve the original exception. Metrics labels should be bounded, such as operation name and outcome, rather than customer IDs. A logging aspect must not accidentally swallow a failure or return an incompatible value. Add spring-boot-starter-aop to the Boot scaffold for this example."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "TimingApplication",
+          "description": "Create an around aspect that measures a real service invocation while preserving its result and failures.",
+          "files": [
+            {
+              "filename": "TimingApplication.java",
+              "language": "java",
+              "value": "package training;\n\nimport java.util.List;\nimport org.aspectj.lang.ProceedingJoinPoint;\nimport org.aspectj.lang.annotation.Around;\nimport org.aspectj.lang.annotation.Aspect;\nimport org.slf4j.Logger;\nimport org.slf4j.LoggerFactory;\nimport org.springframework.boot.ApplicationRunner;\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.stereotype.Component;\nimport org.springframework.stereotype.Service;\n\n@SpringBootApplication\npublic class TimingApplication {\n    public static void main(String[] args) { SpringApplication.run(TimingApplication.class, args); }\n    @Bean ApplicationRunner demo(CatalogService catalog) {\n        return arguments -> System.out.println(catalog.available());\n    }\n    @Service public static class CatalogService {\n        public List<String> available() { return List.of(\"JAVA\", \"SPRING\"); }\n    }\n    @Aspect @Component public static class TimingAspect {\n        private static final Logger log = LoggerFactory.getLogger(TimingAspect.class);\n        @Around(\"execution(public * training.TimingApplication.CatalogService.*(..))\")\n        public Object measure(ProceedingJoinPoint invocation) throws Throwable {\n            long started = System.nanoTime();\n            String outcome = \"success\";\n            try {\n                return invocation.proceed();\n            } catch (Throwable failure) {\n                outcome = \"failure\";\n                throw failure;\n            } finally {\n                long micros = (System.nanoTime() - started) / 1000;\n                log.info(\"operation={} outcome={} durationMicros={}\",\n                    invocation.getSignature().getName(), outcome, micros);\n            }\n        }\n    }\n}\n"
+            }
+          ],
+          "result": "The managed service returns two catalog values and the aspect records a duration and success outcome. Exact timing is environment-dependent.",
+          "discussion": [
+            "The runner receives the managed service, so its invocation crosses the proxy. The aspect measures both successful and exceptional completion using finally.",
+            "The pointcut deliberately targets the demonstrated service. In a larger application, use a reviewed package or annotation convention rather than an unbounded expression that advises every bean."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Calling another advised method through this bypasses proxy interception.",
+        "Do not catch a business failure merely to log a success-shaped return value."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Would an @Async method called from another method in the same class run asynchronously?",
+        "Not through ordinary proxy-based interception. Move the asynchronous operation to another managed collaborator or use an explicitly chosen execution mechanism."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Each card gives a one-line definition. Open a card for the full explanation, the points to remember, a code example where one helps, and the mistake to avoid."
+      ],
+      "concepts": [
+        {
+          "title": "Aspect-Oriented Programming",
+          "paragraphs": [
+            "Object-oriented code organizes behavior by type. Some behavior does not fit one type: timing, auditing, authorization and transaction boundaries touch dozens of classes. Without a mechanism for this, the same few lines are copied into every method, and the business logic is buried under them.",
+            "AOP lets you write that behavior once, describe where it applies, and have the framework run it around the selected operations. The target class stays unaware of it. In Spring this is done by wrapping managed beans in a proxy, so the behavior is added at call time without editing the target."
+          ],
+          "keyPoints": [
+            "Use it for infrastructure concerns that apply uniformly: metrics, tracing, auditing, security checks, transactions.",
+            "Keep business rules in plain code. If removing the aspect would change what the application means, the rule belongs in the service.",
+            "Every aspect adds indirection: a stack trace passes through proxy frames, and a reader of the target cannot see what wraps it."
+          ],
+          "pitfall": "An aspect that quietly changes results or swallows exceptions makes the target's visible code lie about what it does."
+        },
+        {
+          "title": "Cross-cutting concerns",
+          "paragraphs": [
+            "A concern is cross-cutting when it does not belong to one layer or module but is needed across many of them. Classic examples are logging of operations, performance timing, authorization, transaction handling, caching and retry policy.",
+            "These concerns also interact. A transaction aspect, a security aspect and a timing aspect may all wrap the same method, and the order in which they run changes the outcome: timing outside a transaction includes commit time, timing inside it does not."
+          ],
+          "keyPoints": [
+            "List the concerns that wrap one operation and decide their order on purpose.",
+            "Use @Order on aspects (lower values run first, so outermost) when order matters.",
+            "Decide per concern what happens on failure: observe it, translate it, or let it propagate unchanged."
+          ],
+          "pitfall": "Two aspects that both catch and rethrow can wrap the original exception or log it twice, which makes production errors harder to read."
+        },
+        {
+          "title": "Aspect",
+          "paragraphs": [
+            "In Spring an aspect is an ordinary bean annotated with @Aspect (and registered, usually with @Component) that holds pointcut expressions and advice methods. It is the unit of reuse: one class per concern, such as TimingAspect or AuditAspect.",
+            "Keep an aspect small and named for one responsibility. Large aspects that log, authorize and retry together are hard to test, and their order cannot be controlled separately."
+          ],
+          "keyPoints": [
+            "One aspect, one concern.",
+            "Aspects are Spring beans, so they can receive dependencies by constructor injection.",
+            "An aspect is not advised by itself; avoid designing aspects that depend on being intercepted by other aspects."
+          ],
+          "pitfall": "Forgetting @Component (or a scan/registration) leaves the aspect unused with no error: the code compiles and nothing is intercepted.",
+          "example": {
+            "language": "java",
+            "filename": "AuditAspect.java",
+            "value": "@Aspect\n@Component\nclass AuditAspect {\n    private static final Logger log = LoggerFactory.getLogger(AuditAspect.class);\n\n    @AfterReturning(\"execution(public * training.OrderService.place(..))\")\n    void audit(JoinPoint jp) {\n        log.info(\"audit operation={}\", jp.getSignature().getName());\n    }\n}\n"
+          }
+        },
+        {
+          "title": "Advice",
+          "paragraphs": [
+            "Advice is the code that runs at a join point. Its kind decides when it runs relative to the target and what it can see: arguments, the returned value, or a thrown exception. Spring provides five kinds: @Before, @AfterReturning, @AfterThrowing, @After and @Around.",
+            "Choose the weakest kind that does the job. A @Before method cannot accidentally change the result, whereas @Around can replace it. Using the narrowest kind makes the aspect easier to reason about."
+          ],
+          "keyPoints": [
+            "@Before: run first; failing stops the target.",
+            "@AfterReturning and @AfterThrowing: observe success or failure only.",
+            "@After: always runs, like finally.",
+            "@Around: controls whether and how the target runs."
+          ],
+          "pitfall": "Reaching for @Around by default gives an aspect the power to break return values and exception flow that a narrower kind could not."
+        },
+        {
+          "title": "Join point",
+          "paragraphs": [
+            "A join point is a moment in program execution where advice could run. AspectJ models many (field access, constructor calls, static initializers). Spring AOP supports one: the execution of a method on a Spring-managed bean.",
+            "In advice you receive a JoinPoint (or ProceedingJoinPoint for @Around) that describes that moment: getSignature() gives the method, getArgs() the arguments and getTarget() the real object behind the proxy."
+          ],
+          "keyPoints": [
+            "In Spring, join point means method execution on a managed bean.",
+            "JoinPoint exposes signature, arguments, target and proxy.",
+            "Only ProceedingJoinPoint has proceed()."
+          ],
+          "pitfall": "Treating getArgs() as a safe log payload can leak passwords, tokens and personal data into logs."
+        },
+        {
+          "title": "Pointcut",
+          "paragraphs": [
+            "A pointcut is a predicate that selects which join points an aspect applies to. The most common designator is execution(modifiers? return-type declaring-type? name(params) throws?). Others select by annotation (@annotation), by type (within, target) or by bean name (bean).",
+            "Annotation-based pointcuts are usually the most precise and the most readable: the method itself states that it is audited or timed, and the expression does not break when packages are renamed."
+          ],
+          "keyPoints": [
+            "execution(* com.shop.orders..*Service.*(..)) selects every method of any Service type under orders.",
+            "@annotation(Audited) selects methods that carry your own marker annotation.",
+            "Name reusable pointcuts with @Pointcut and combine them with && and ||."
+          ],
+          "pitfall": "A pointcut such as execution(* *(..)) matches every managed bean, including framework beans, and can slow startup or cause surprising recursion.",
+          "example": {
+            "language": "java",
+            "filename": "Pointcuts.java",
+            "value": "@Aspect\n@Component\nclass Pointcuts {\n    @Pointcut(\"within(training.orders..*)\")\n    void inOrders() {}\n\n    @Pointcut(\"@annotation(training.Audited)\")\n    void audited() {}\n\n    @Before(\"inOrders() && audited()\")\n    void check(JoinPoint jp) { /* ... */ }\n}\n"
+          }
+        },
+        {
+          "title": "Weaving",
+          "paragraphs": [
+            "Weaving is the step that links aspect code to the target. AspectJ can weave at compile time (the compiler produces woven classes), at post-compile time (existing jars are woven) or at load time (a Java agent weaves as classes load).",
+            "Spring AOP weaves at runtime by creating a proxy. No bytecode of your classes changes; callers receive a proxy object that runs the advice and then delegates to the target."
+          ],
+          "keyPoints": [
+            "Compile-time and load-time weaving can advise things proxies cannot: private methods, self-calls, constructors, non-Spring objects.",
+            "Proxy weaving needs no build or JVM changes.",
+            "The weaving model decides what is interceptable, so choose it based on that requirement."
+          ],
+          "pitfall": "Assuming proxy AOP can advise any call. It only sees calls that come through the proxy."
+        },
+        {
+          "title": "Before advice",
+          "paragraphs": [
+            "@Before runs before the target. Because the target has not run, advice has the arguments but no result. If advice throws, the target is never called, which makes @Before a natural place for precondition and authorization checks.",
+            "It cannot decide not to run the target without throwing, and it cannot change the return value."
+          ],
+          "keyPoints": [
+            "Good fit: validation, permission checks, setting up context.",
+            "Throw a specific exception to stop the call.",
+            "Cheap and predictable: no control over proceed()."
+          ],
+          "pitfall": "Mutating an argument object inside @Before changes what the target sees; that is a side effect hidden from its caller.",
+          "example": {
+            "language": "java",
+            "filename": "GuardAspect.java",
+            "value": "@Before(\"execution(* training.AccountService.withdraw(..)) && args(id, amount)\")\nvoid guard(long id, java.math.BigDecimal amount) {\n    if (amount.signum() <= 0) {\n        throw new IllegalArgumentException(\"amount must be positive\");\n    }\n}\n"
+          }
+        },
+        {
+          "title": "After advice",
+          "paragraphs": [
+            "@After runs when the target finishes, whether it returned or threw, exactly like a finally block. It cannot access the return value or the exception, so it suits cleanup and unconditional observation: clearing a ThreadLocal, releasing a resource, closing a timer.",
+            "If you need the result or the failure, use @AfterReturning or @AfterThrowing, or an @Around advice."
+          ],
+          "keyPoints": [
+            "Runs on both success and failure.",
+            "No access to the result or exception.",
+            "Never throw from it; doing so would replace the original outcome."
+          ],
+          "pitfall": "Throwing from @After hides the target's original exception and returns a different one to the caller."
+        },
+        {
+          "title": "Around advice",
+          "paragraphs": [
+            "@Around wraps the target. You receive a ProceedingJoinPoint and decide whether to call proceed(), with which arguments, and what to return. It is the only kind that can skip the target, retry it or change its result, which is why it can express timing, caching and retries.",
+            "The contract is strict: return the value from proceed() (or a value of the right type), declare throws Throwable, and rethrow what you catch unless you deliberately translate it."
+          ],
+          "keyPoints": [
+            "Always return the result of proceed().",
+            "Use try/finally for timing so failures are measured too.",
+            "Calling proceed() more than once is a retry; do it only for idempotent operations.",
+            "Return type is Object, so a wrong cast surfaces as ClassCastException at the caller."
+          ],
+          "pitfall": "Catching Throwable and returning null converts every failure into a silent null.",
+          "example": {
+            "language": "java",
+            "filename": "TimingAspect.java",
+            "value": "@Around(\"@annotation(training.Timed)\")\nObject time(ProceedingJoinPoint pjp) throws Throwable {\n    long start = System.nanoTime();\n    try {\n        return pjp.proceed();\n    } finally {\n        long micros = (System.nanoTime() - start) / 1_000;\n        log.info(\"{} took {} us\", pjp.getSignature().toShortString(), micros);\n    }\n}\n"
+          }
+        },
+        {
+          "title": "AfterReturning advice",
+          "paragraphs": [
+            "@AfterReturning runs only when the target completes normally. With the returning attribute you can bind the result to a parameter and inspect it. Advice here can read the value but cannot replace it.",
+            "Be careful about what 'returned' means. If the target runs inside a transaction that is committed later, the method has returned before the commit happens, so a failure at commit can still follow."
+          ],
+          "keyPoints": [
+            "Bind the result: @AfterReturning(pointcut=\"...\", returning=\"result\").",
+            "Use it for success-only events such as audit entries or metrics.",
+            "Do not treat it as proof of durability."
+          ],
+          "pitfall": "Publishing an event from @AfterReturning on a transactional method can announce a change that is later rolled back.",
+          "example": {
+            "language": "java",
+            "filename": "ResultAudit.java",
+            "value": "@AfterReturning(\n    pointcut = \"execution(* training.OrderService.place(..))\",\n    returning = \"order\")\nvoid recorded(Order order) {\n    log.info(\"order placed id={}\", order.id());\n}\n"
+          }
+        },
+        {
+          "title": "AfterThrowing advice",
+          "paragraphs": [
+            "@AfterThrowing runs when the target throws. The throwing attribute binds the exception, and the advice only runs if its type is compatible with the parameter type, so you can handle IOException separately from IllegalStateException.",
+            "It observes the failure and then the original exception continues to the caller; it cannot recover. To recover or translate, use @Around."
+          ],
+          "keyPoints": [
+            "Bind the exception: throwing=\"ex\".",
+            "Use it to record metrics or alerts for specific failure types.",
+            "The exception is still propagated afterwards."
+          ],
+          "pitfall": "Logging the same stack trace in the aspect, the service and the controller advice triples the noise and hides the real origin."
+        },
+        {
+          "title": "AspectJ",
+          "paragraphs": [
+            "AspectJ is the full AOP language and weaver; Spring AOP borrows its annotations and pointcut expression language but implements only proxy-based method interception. Native AspectJ weaving can advise private methods, field access, constructors and calls inside the same class.",
+            "Using it means adding the AspectJ weaver to the build (compile-time) or a Java agent at startup (load-time). That is an architectural decision that affects build, tests, IDE setup and deployment."
+          ],
+          "keyPoints": [
+            "Spring AOP annotations (@Aspect, @Around) come from AspectJ, but weaving is done by Spring proxies.",
+            "Native AspectJ is worth it when you need self-invocation, private methods or non-bean objects.",
+            "Enable with @EnableLoadTimeWeaving or the AspectJ Maven/Gradle plugin."
+          ],
+          "pitfall": "Adding aspectjweaver only for annotation support does not enable AspectJ weaving; Spring still uses proxies."
+        },
+        {
+          "title": "Proxy-based AOP",
+          "paragraphs": [
+            "Spring wraps an advised bean in a proxy. If the bean implements interfaces, a JDK dynamic proxy can be used; otherwise Spring generates a CGLIB subclass. Spring Boot defaults to CGLIB class proxies. Callers hold the proxy, so every external call passes through the advice chain before reaching the target.",
+            "This explains the limits. A class that is final cannot be subclassed, final or private methods cannot be overridden, and objects created with new are not managed so they are never proxied."
+          ],
+          "keyPoints": [
+            "Only calls on the proxy are advised.",
+            "Advised classes and methods must be non-final and visible to subclassing.",
+            "Injection gives you the proxy, not the raw target.",
+            "Debug with AopUtils.isAopProxy(bean) and AopProxyUtils.ultimateTargetClass(bean)."
+          ],
+          "pitfall": "Declaring a service final or a method private and expecting @Transactional or an aspect to work."
+        },
+        {
+          "title": "Self-invocation problem",
+          "paragraphs": [
+            "When a method calls another method on this, the call goes straight to the target object and not through the proxy. Advice on the second method does not run. This is the usual reason a @Transactional, @Cacheable or custom-aspect annotation seems to be ignored.",
+            "The reliable fix is structural: move the advised method to another bean and inject it, so the call crosses a proxy boundary. Injecting the bean into itself or exposing the proxy (AopContext.currentProxy) works but couples the class to the mechanism."
+          ],
+          "keyPoints": [
+            "Symptom: advice runs for external callers but not for internal calls.",
+            "Preferred fix: split the responsibility into two beans.",
+            "Alternative: AspectJ weaving, which advises the call site."
+          ],
+          "pitfall": "Adding more annotations or changing the pointcut does not help; the call never reaches the proxy.",
+          "example": {
+            "language": "java",
+            "filename": "ReportService.java",
+            "value": "@Service\nclass ReportService {\n    private final ReportCache cache;       // separate bean, advised\n    ReportService(ReportCache cache) { this.cache = cache; }\n\n    Report today() {\n        return cache.load(\"today\");        // crosses the proxy: advice runs\n    }\n}\n\n@Service\nclass ReportCache {\n    @Timed\n    Report load(String key) { /* ... */ return null; }\n}\n"
+          }
+        },
+        {
+          "title": "Custom logging aspects",
+          "paragraphs": [
+            "A logging aspect records what happened at a boundary: which operation, how long, and whether it succeeded. The value comes from consistency: every service method produces the same structured fields.",
+            "Log stable identifiers, not raw payloads. Arguments can contain credentials, tokens or personal data. If you need arguments, select an allow-list of safe fields or log sizes and types."
+          ],
+          "keyPoints": [
+            "Log operation name, outcome and duration.",
+            "Use structured fields, not concatenated strings.",
+            "Redact or omit sensitive values.",
+            "Never swallow, wrap or retry because logging failed; wrap logging itself so it cannot throw."
+          ],
+          "pitfall": "A logging aspect that calls toString() on arguments can trigger lazy loading, expensive formatting, or recursive logging."
+        },
+        {
+          "title": "Performance monitoring using AOP",
+          "paragraphs": [
+            "An @Around aspect can time any selected method with System.nanoTime(), which is monotonic and unaffected by clock changes. Report it through a metrics library such as Micrometer (a Timer) so results are aggregated, not just logged.",
+            "Keep metric labels bounded. Tag by operation name and outcome, never by user id or request id; each distinct value creates a new time series."
+          ],
+          "keyPoints": [
+            "Measure with nanoTime in try/finally so failures are timed too.",
+            "Tag by operation and outcome only.",
+            "The aspect measures the intercepted call, so work that continues after a Future or reactive pipeline is returned is not included.",
+            "Spring Boot's @Timed with Micrometer covers many cases without a custom aspect."
+          ],
+          "pitfall": "High-cardinality tags (ids, URLs with parameters) can exhaust memory in the metrics backend."
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

@@ -1,0 +1,149 @@
+{
+  "slug": "roadmap-04-exception-handling",
+  "title": "Exception Handling",
+  "category": "Core Java",
+  "description": "Read a price file with validation, custom exceptions, resource cleanup, and preserved error causes.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/java.svg",
+  "imageAlt": "Java compilation and execution diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Choose the right failure contract",
+      "paragraphs": [
+        "Throwable has Error and Exception branches. Errors such as serious VM failures are generally not routine application recovery signals. Checked exceptions must be declared or caught; unchecked RuntimeException subtypes describe failures callers are not forced to handle. throw produces a failure now; throws documents a method’s checked failure possibilities.",
+        "An exception propagates until a matching catch handles it. Multi-catch handles unrelated types with shared recovery. finally runs during normal and exceptional completion, but returning or throwing from finally can hide the original outcome. Prefer catching at a boundary that can translate the error, retry safely, or supply context."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Resource ownership and diagnostic evidence",
+      "paragraphs": [
+        "Try-with-resources closes AutoCloseable resources in reverse declaration order. If the body fails and closing also fails, the close failure is suppressed on the original exception. A wrapper should preserve the cause rather than copying only its message. Distinguish malformed business data from I/O failure so callers can choose different responses.",
+        "The parser below includes a line number in the domain exception. It does not log and rethrow at every layer, which would duplicate noise. At an HTTP boundary, map expected validation failures to an appropriate client response and keep stack traces out of public error messages."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "PriceFileDemo",
+          "description": "Read a price file with validation, custom exceptions, resource cleanup, and preserved error causes.",
+          "files": [
+            {
+              "filename": "PriceFileDemo.java",
+              "language": "java",
+              "value": "import java.io.BufferedReader;\nimport java.io.IOException;\nimport java.io.StringReader;\nimport java.math.BigDecimal;\nimport java.util.LinkedHashMap;\nimport java.util.Map;\n\npublic class PriceFileDemo {\n    static final class InvalidPriceFile extends Exception {\n        InvalidPriceFile(String message) { super(message); }\n        InvalidPriceFile(String message, Throwable cause) { super(message, cause); }\n    }\n\n    static Map<String, BigDecimal> read(String content) throws InvalidPriceFile {\n        Map<String, BigDecimal> prices = new LinkedHashMap<>();\n        try (BufferedReader reader = new BufferedReader(new StringReader(content))) {\n            String line;\n            int number = 0;\n            while ((line = reader.readLine()) != null) {\n                number++;\n                String[] fields = line.split(\",\", -1);\n                if (fields.length != 2 || fields[0].isBlank()) {\n                    throw new InvalidPriceFile(\"Invalid columns at line \" + number);\n                }\n                try {\n                    BigDecimal price = new BigDecimal(fields[1].strip());\n                    if (price.signum() < 0) throw new NumberFormatException(\"Negative\");\n                    if (prices.putIfAbsent(fields[0].strip(), price) != null) {\n                        throw new InvalidPriceFile(\"Duplicate SKU at line \" + number);\n                    }\n                } catch (NumberFormatException failure) {\n                    throw new InvalidPriceFile(\"Invalid price at line \" + number, failure);\n                }\n            }\n        } catch (IOException failure) {\n            throw new InvalidPriceFile(\"Could not read price data\", failure);\n        }\n        return Map.copyOf(prices);\n    }\n\n    public static void main(String[] args) {\n        try {\n            System.out.println(read(\"BOOK,499.00\\nPEN,15.00\"));\n            read(\"BOOK,not-a-price\");\n        } catch (InvalidPriceFile failure) {\n            System.out.println(failure.getMessage());\n            if (failure.getCause() != null) {\n                System.out.println(failure.getCause().getClass().getSimpleName());\n            }\n        }\n    }\n}\n"
+            }
+          ],
+          "result": "The valid input produces two prices. Invalid numeric input reports Invalid price at line 1 with a NumberFormatException cause; map iteration order is unspecified.",
+          "discussion": [
+            "The checked InvalidPriceFile type makes the data import failure explicit. Each record is validated before it is returned to the caller.",
+            "The reader owns its cleanup through try-with-resources. A production file variant would accept a Path and use Files.newBufferedReader with an explicit encoding."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not catch Throwable to keep a damaged process running indiscriminately.",
+        "Avoid exception messages that expose secrets or raw database errors to clients."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Both processing and close fail. Which exception should you investigate?",
+        "Start with the primary processing exception and inspect getSuppressed() for cleanup failures. Both are relevant; replacing the primary exception loses causal evidence."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Exception hierarchy",
+          "paragraphs": [
+            "Throwable is the root of Error and Exception branches. RuntimeException is an unchecked Exception branch; inheritance determines which handlers match and which failures require declaration."
+          ]
+        },
+        {
+          "title": "Checked and unchecked exceptions",
+          "paragraphs": [
+            "Checked failures require catch or throws and can expose a recoverable boundary. Unchecked failures avoid that requirement; choose based on API responsibility rather than assuming every unchecked failure is a bug."
+          ]
+        },
+        {
+          "title": "Error vs Exception",
+          "paragraphs": [
+            "Errors usually describe serious runtime/linkage/resource conditions; Exceptions describe application-level failures more often handled by code. Broadly catching Error can conceal a process that cannot safely continue."
+          ]
+        },
+        {
+          "title": "Try-catch-finally",
+          "paragraphs": [
+            "try defines protected work, catch handles matching failures, and finally performs completion work. A return or new failure from finally can replace the original outcome, so avoid that pattern."
+          ]
+        },
+        {
+          "title": "Throw vs throws",
+          "paragraphs": [
+            "throw creates a control-flow failure at one point; throws declares checked failure possibilities in a signature. A throws declaration neither causes a failure nor handles one."
+          ]
+        },
+        {
+          "title": "Custom exceptions",
+          "paragraphs": [
+            "A custom exception names a meaningful failure category and can carry safe diagnostic context. Preserve the original cause when translating infrastructure failures into an application-level contract."
+          ]
+        },
+        {
+          "title": "Exception propagation",
+          "paragraphs": [
+            "A failure unwinds calls until a compatible handler is found. Translate it only where the layer can add context or choose a policy; repeated logging at every layer duplicates evidence."
+          ]
+        },
+        {
+          "title": "Multi-catch blocks",
+          "paragraphs": [
+            "Multi-catch shares handling among unrelated exception types. The alternatives cannot have a subtype relationship, and a shared catch should represent genuinely identical recovery behavior."
+          ]
+        },
+        {
+          "title": "Try-with-resources",
+          "paragraphs": [
+            "Try-with-resources closes AutoCloseable values in reverse initialization order. It reliably ties cleanup to lexical ownership and preserves processing failures when close also fails."
+          ]
+        },
+        {
+          "title": "Suppressed exceptions",
+          "paragraphs": [
+            "When cleanup fails after a primary exception, try-with-resources attaches cleanup failures through getSuppressed. Inspect these alongside the cause chain instead of reporting only the first message."
+          ]
+        },
+        {
+          "title": "Exception handling best practices",
+          "paragraphs": [
+            "Catch narrowly, preserve causes, distinguish expected failures from defects, and avoid leaking secrets. Recovery needs an explicit business policy; logging and returning null is rarely a sufficient one."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Java 21 API reference",
+      "href": "https://docs.oracle.com/en/java/javase/21/docs/api/index.html"
+    }
+  ]
+}

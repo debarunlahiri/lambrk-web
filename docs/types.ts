@@ -9,7 +9,32 @@ export type GuideSection = {
   title: string;
   paragraphs: string[];
   bullets?: string[];
+  concepts?: {
+    title: string;
+    paragraphs: string[];
+    keyPoints?: string[];
+    example?: NonNullable<GuideSection["code"]>;
+    pitfall?: string;
+  }[];
+  links?: { title: string; href: string; description?: string }[];
+  examples?: {
+    title: string;
+    description: string;
+    files: NonNullable<GuideSection["code"]>[];
+    result: string;
+    discussion: string[];
+  }[];
   notes?: string[];
+  approach?: {
+    description: string;
+    steps: { title: string; description: string }[];
+    tables: {
+      title: string;
+      description: string;
+      columns: string[];
+      rows: string[][];
+    }[];
+  };
   code?: {
     language: string;
     filename: string;
@@ -34,8 +59,6 @@ export type Guide = {
   image?: string;
   imageAlt: string;
   caption: string;
-  source?: { filename: string; lineCount: number; downloadHref: string };
-  relatedGuides?: string[];
   sections: GuideSection[];
   resources: { title: string; href: string }[];
 };

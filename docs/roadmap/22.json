@@ -1,0 +1,201 @@
+{
+  "slug": "roadmap-22-spring-boot-internals",
+  "title": "Spring Boot Internals",
+  "category": "Spring Boot",
+  "description": "Implement a conditional auto-configuration module with a user-overridable clock bean and the correct registration resource.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Startup and condition evaluation",
+      "paragraphs": [
+        "Boot discovers auto-configuration candidates through the AutoConfiguration.imports resource in modern Boot. Legacy spring.factories mechanisms still exist for particular extension points but are not the modern replacement for auto-configuration candidate imports. Conditions inspect classpath availability, properties, and bean presence before registration. @ConditionalOnMissingBean allows an application-supplied bean to take precedence.",
+        "@ConditionalOnClass guards optional integrations, @ConditionalOnProperty enables feature flags, and @ConditionalOnBean requires an existing collaborator. Conditions are evaluated in an ordered configuration process; careless component scanning can accidentally activate starter internals. A starter normally packages dependency conventions while an auto-configuration module supplies conditional bean definitions."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Early environment and failure handling",
+      "paragraphs": [
+        "EnvironmentPostProcessor modifies the environment before ordinary context configuration and has its own discovery contract. Lifecycle events mark stages of startup; embedded-server initialization occurs during web context refresh. Configuration binding converts property sources into typed values, and a FailureAnalyzer can turn a known startup failure into a useful diagnosis.",
+        "Custom starters should be tested against user overrides, missing dependencies, and disabled properties. Keep defaults conservative and provide configuration metadata. The two files below belong in a starter library on the application classpath; they are not a second @SpringBootApplication."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "src/main/java/training/starter/ClockAutoConfiguration",
+          "description": "Implement a conditional auto-configuration module with a user-overridable clock bean and the correct registration resource.",
+          "files": [
+            {
+              "filename": "src/main/java/training/starter/ClockAutoConfiguration.java",
+              "language": "java",
+              "value": "package training.starter;\n\nimport java.time.Clock;\nimport java.time.ZoneId;\nimport org.springframework.boot.autoconfigure.AutoConfiguration;\nimport org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;\nimport org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;\nimport org.springframework.boot.context.properties.ConfigurationProperties;\nimport org.springframework.boot.context.properties.EnableConfigurationProperties;\nimport org.springframework.context.annotation.Bean;\n\n@AutoConfiguration\n@EnableConfigurationProperties(ClockAutoConfiguration.ClockSettings.class)\n@ConditionalOnProperty(prefix = \"training.clock\", name = \"enabled\", matchIfMissing = true)\npublic class ClockAutoConfiguration {\n    @ConfigurationProperties(\"training.clock\")\n    public record ClockSettings(String zone) {\n        public ClockSettings {\n            zone = zone == null || zone.isBlank() ? \"UTC\" : zone;\n            ZoneId.of(zone);\n        }\n    }\n    @Bean\n    @ConditionalOnMissingBean(Clock.class)\n    Clock applicationClock(ClockSettings settings) {\n        return Clock.system(ZoneId.of(settings.zone()));\n    }\n}\n"
+            },
+            {
+              "filename": "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports",
+              "language": "text",
+              "value": "training.starter.ClockAutoConfiguration\n"
+            },
+            {
+              "filename": "src/test/java/training/starter/ClockAutoConfigurationTest.java",
+              "language": "java",
+              "value": "package training.starter;\n\nimport java.time.Clock;\nimport java.time.Instant;\nimport java.time.ZoneOffset;\nimport org.junit.jupiter.api.Test;\nimport org.springframework.boot.test.context.runner.ApplicationContextRunner;\nimport org.springframework.boot.autoconfigure.AutoConfigurations;\nimport static org.assertj.core.api.Assertions.assertThat;\n\nclass ClockAutoConfigurationTest {\n    private final ApplicationContextRunner runner = new ApplicationContextRunner()\n        .withConfiguration(AutoConfigurations.of(ClockAutoConfiguration.class));\n    @Test void suppliesDefault() {\n        runner.run(context -> assertThat(context).hasSingleBean(Clock.class));\n    }\n    @Test void respectsOverride() {\n        Clock fixed = Clock.fixed(Instant.EPOCH, ZoneOffset.UTC);\n        runner.withBean(Clock.class, () -> fixed)\n            .run(context -> assertThat(context.getBean(Clock.class)).isSameAs(fixed));\n    }\n    @Test void canBeDisabled() {\n        runner.withPropertyValues(\"training.clock.enabled=false\")\n            .run(context -> assertThat(context).doesNotHaveBean(Clock.class));\n    }\n}\n"
+            }
+          ],
+          "result": "The library contributes a UTC clock by default, backs off when a Clock already exists, and contributes nothing when explicitly disabled.",
+          "discussion": [
+            "The imports resource registers the auto-configuration without requiring consumers to scan the starter package. Typed settings validate the time zone through ZoneId.",
+            "The context-runner checks document the contract without starting a web server. They are supplied as educational source and have not been executed in this project."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not register modern auto-configuration candidates only through the old EnableAutoConfiguration entry in spring.factories.",
+        "Condition order and user overrides need explicit source checks and dedicated tests."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Why did a custom starter replace an application bean unexpectedly?",
+        "Inspect whether the auto-config bean uses a suitable missing-bean condition, whether discovery is duplicated by component scanning, and when definitions are registered."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Spring Boot startup process",
+          "paragraphs": [
+            "Boot prepares configuration, creates the appropriate context, evaluates infrastructure, refreshes beans/server, and runs startup callbacks. Distinguish failure stage to avoid debugging a controller for a pre-context property error."
+          ]
+        },
+        {
+          "title": "Auto-configuration mechanism",
+          "paragraphs": [
+            "Auto-configuration candidates are discovered, ordered, filtered by conditions, and registered as defaults. Candidate discovery and component scanning are different mechanisms with different intended boundaries."
+          ]
+        },
+        {
+          "title": "AutoConfiguration.imports",
+          "paragraphs": [
+            "Modern Boot auto-configuration candidates are listed in the dedicated AutoConfiguration.imports resource. Put one fully qualified configuration class per line and test application override behavior."
+          ]
+        },
+        {
+          "title": "Legacy spring.factories mechanism",
+          "paragraphs": [
+            "spring.factories historically registered auto-configuration and still serves particular extension mechanisms. Use the documented registration contract for the selected extension point and Boot version."
+          ]
+        },
+        {
+          "title": "Conditional annotations",
+          "paragraphs": [
+            "Conditional annotations guard registration at startup based on classpath, properties, and bean state. They are not continuously reevaluated feature toggles during ordinary request processing."
+          ]
+        },
+        {
+          "title": "@ConditionalOnClass",
+          "paragraphs": [
+            "@ConditionalOnClass activates configuration only when specified types are available. Isolate optional class references carefully so loading the guard configuration does not itself require a missing dependency."
+          ]
+        },
+        {
+          "title": "@ConditionalOnMissingBean",
+          "paragraphs": [
+            "@ConditionalOnMissingBean supplies defaults only if a relevant bean is absent. Specify the intended type and test user overrides so infrastructure does not unexpectedly replace application policy."
+          ]
+        },
+        {
+          "title": "@ConditionalOnProperty",
+          "paragraphs": [
+            "@ConditionalOnProperty checks a property condition with defined matching behavior. Make the disabled/default case explicit and validate more complex settings separately."
+          ]
+        },
+        {
+          "title": "@ConditionalOnBean",
+          "paragraphs": [
+            "@ConditionalOnBean requires a qualifying bean definition. Ordering and registration timing affect the condition, so avoid relying on accidental scan sequence."
+          ]
+        },
+        {
+          "title": "Custom auto-configuration",
+          "paragraphs": [
+            "Custom auto-configuration packages a conditional integration with conservative defaults. Keep it out of accidental component scanning and provide focused override/disabled-path checks."
+          ]
+        },
+        {
+          "title": "Custom Spring Boot starters",
+          "paragraphs": [
+            "A custom starter packages a consumer-friendly dependency bundle, often paired with an auto-configuration module. Publish compatible dependency metadata rather than forcing arbitrary transitive version upgrades."
+          ]
+        },
+        {
+          "title": "EnvironmentPostProcessor",
+          "paragraphs": [
+            "EnvironmentPostProcessor adjusts the environment early in startup through its documented discovery mechanism. It should not perform slow or unbounded network calls before basic diagnostics exist."
+          ]
+        },
+        {
+          "title": "Application lifecycle events",
+          "paragraphs": [
+            "Lifecycle events identify startup/shutdown milestones. Some occur before the context is fully usable, so listeners cannot assume all normal application beans already exist."
+          ]
+        },
+        {
+          "title": "Embedded server initialization",
+          "paragraphs": [
+            "The selected web context creates and starts the embedded server during refresh. Binding a port is not the same as successful completion of runners or readiness for business traffic."
+          ]
+        },
+        {
+          "title": "Configuration property binding",
+          "paragraphs": [
+            "Binding converts external representations into typed configuration values. Fail invalid ranges early and distinguish a missing property from a malformed one."
+          ]
+        },
+        {
+          "title": "Configuration precedence",
+          "paragraphs": [
+            "Property sources have a defined priority that can override packaged files. Investigate actual origin/value information rather than changing several configuration files blindly."
+          ]
+        },
+        {
+          "title": "FailureAnalyzer",
+          "paragraphs": [
+            "FailureAnalyzer produces a targeted diagnostic for a known startup failure. Avoid hiding the original cause or exposing credentials in the explanatory message."
+          ]
+        },
+        {
+          "title": "ApplicationContext initialization",
+          "paragraphs": [
+            "Context initializers customize a context before refresh at supported lifecycle points. They differ from bean post-processors, which operate later on individual bean instances."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

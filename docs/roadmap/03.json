@@ -1,0 +1,143 @@
+{
+  "slug": "roadmap-03-string-handling",
+  "title": "String Handling",
+  "category": "Core Java",
+  "description": "Normalize and validate customer input while understanding immutable strings, builders, regexes, and the string pool.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/java.svg",
+  "imageAlt": "Java compilation and execution diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Identity, pooling, and immutable values",
+      "paragraphs": [
+        "A String cannot change after construction. A literal can reuse an interned pool value; new String creates a distinct String object even when its characters match a literal. equals compares content, == compares identity, and intern returns the canonical pooled reference. Pooling is not a replacement for value equality or an application cache.",
+        "Substrings in modern Java do not provide a safe strategy for avoiding allocations by retaining a large backing array. Long-lived collections and accidental retention matter more than manually interning arbitrary user input. A string’s length counts UTF-16 code units; code points and user-perceived characters can require different handling."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Build and inspect text",
+      "paragraphs": [
+        "StringBuilder is mutable and convenient for repeated appends in a single thread. StringBuffer synchronizes individual operations, but a sequence of calls still requires coordination if shared. The compiler may optimize a fixed concatenation expression, while repeated concatenation in a loop can repeatedly copy growing content.",
+        "Compile a reusable Pattern instead of recompiling the same regex for every record. matches checks the complete input; find searches for a matching region. Use Locale.ROOT for identifier-style case normalization and avoid assuming a regex is a complete international email validator. This example validates only a deliberately narrow inventory identifier format."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "TextImportDemo",
+          "description": "Normalize and validate customer input while understanding immutable strings, builders, regexes, and the string pool.",
+          "files": [
+            {
+              "filename": "TextImportDemo.java",
+              "language": "java",
+              "value": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Locale;\nimport java.util.regex.Pattern;\n\npublic class TextImportDemo {\n    private static final Pattern SKU = Pattern.compile(\"[A-Z]{3}-[0-9]{4}\");\n    record Result(List<String> accepted, List<String> rejected) {}\n\n    static Result normalize(List<String> input) {\n        List<String> accepted = new ArrayList<>();\n        List<String> rejected = new ArrayList<>();\n        for (String raw : input) {\n            if (raw == null) {\n                rejected.add(\"<null>\");\n                continue;\n            }\n            String normalized = raw.strip().toUpperCase(Locale.ROOT);\n            if (SKU.matcher(normalized).matches()) {\n                accepted.add(normalized);\n            } else {\n                rejected.add(raw);\n            }\n        }\n        return new Result(List.copyOf(accepted), List.copyOf(rejected));\n    }\n\n    static String report(Result result) {\n        StringBuilder builder = new StringBuilder(\"Accepted:\\n\");\n        result.accepted().forEach(value -> builder.append(\"  \").append(value).append('\\n'));\n        builder.append(\"Rejected: \").append(result.rejected().size());\n        return builder.toString();\n    }\n\n    public static void main(String[] args) {\n        String literal = \"Java\";\n        String allocated = new String(\"Java\");\n        System.out.println(literal == allocated);\n        System.out.println(literal.equals(allocated));\n        System.out.println(literal == allocated.intern());\n        Result result = normalize(List.of(\" abc-1234 \", \"XYZ-0007\", \"bad-id\"));\n        System.out.println(report(result));\n        System.out.println(\"😀\".length());\n        System.out.println(\"😀\".codePointCount(0, \"😀\".length()));\n    }\n}\n"
+            }
+          ],
+          "result": "Identity comparison is false, content equality and interned identity are true. Two SKUs are accepted, one is rejected; the emoji has two UTF-16 units and one code point.",
+          "discussion": [
+            "The parser returns immutable snapshots instead of sharing its working lists. Normalization occurs before validation, so the accepted representation is consistent.",
+            "The report uses one builder across the loop. Keep the original raw value where auditability matters rather than irreversibly replacing user input."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "A pathological regex can consume excessive CPU; keep patterns bounded and inspect untrusted input sizes.",
+        "Do not use intern on unbounded external values as an informal memory optimization."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Why can text length differ from the number of visible characters?",
+        "Java indexes UTF-16 units; supplementary code points use surrogate pairs and combining sequences can contain multiple code points. Choose the counting model required by the product."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "String immutability",
+          "paragraphs": [
+            "String content cannot be modified after creation, which supports safe sharing and stable hashing. Operations such as replace return another value rather than editing the original string."
+          ]
+        },
+        {
+          "title": "String Constant Pool",
+          "paragraphs": [
+            "The runtime can reuse canonical string literals through an intern pool. Pool identity is an optimization detail; application correctness should compare content rather than depending on literal reuse."
+          ]
+        },
+        {
+          "title": "String literal vs new String",
+          "paragraphs": [
+            "A literal can refer to a pooled object; new String explicitly creates another String instance. Equal characters do not imply identical references, so use equals for content checks."
+          ]
+        },
+        {
+          "title": "StringBuilder",
+          "paragraphs": [
+            "StringBuilder accumulates mutable character content without repeatedly reconstructing the whole prefix. Use it for loops or incremental output, and keep it confined to one thread unless externally coordinated."
+          ]
+        },
+        {
+          "title": "StringBuffer",
+          "paragraphs": [
+            "StringBuffer synchronizes its operations but cannot make an arbitrary multi-call workflow atomic. It is mainly relevant for legacy shared-buffer requirements; thread confinement is often simpler."
+          ]
+        },
+        {
+          "title": "String interning",
+          "paragraphs": [
+            "intern returns a canonical representation for equal string content. Interning unbounded external input can add contention and retention concerns; it is not a general-purpose application cache."
+          ]
+        },
+        {
+          "title": "String comparison",
+          "paragraphs": [
+            "equals compares content; equalsIgnoreCase has specific Unicode semantics; compareTo provides lexicographic ordering. Locale-aware presentation sorting and normalization may require a Collator or explicit locale policy."
+          ]
+        },
+        {
+          "title": "String concatenation",
+          "paragraphs": [
+            "A fixed concatenation expression can be optimized by the compiler/runtime. Repeated concatenation in a loop can repeatedly allocate and copy growing content, so profile and consider a builder."
+          ]
+        },
+        {
+          "title": "Regular expressions",
+          "paragraphs": [
+            "Pattern compiles a regular expression and Matcher applies it. matches validates a whole region, find searches within it, and poorly designed patterns can exhibit catastrophic backtracking."
+          ]
+        },
+        {
+          "title": "String memory management",
+          "paragraphs": [
+            "Retained strings consume heap through actual reachability, not simply because they were once concatenated. Inspect caches, large collections, and input retention before applying speculative interning optimizations."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Java 21 API reference",
+      "href": "https://docs.oracle.com/en/java/javase/21/docs/api/index.html"
+    }
+  ]
+}

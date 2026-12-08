@@ -1,0 +1,166 @@
+{
+  "slug": "roadmap-15-design-principles",
+  "title": "Design Principles",
+  "category": "Software Design Principles",
+  "description": "Apply SOLID, clean architecture, and domain boundaries to a reservation use case with replaceable storage.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/java.svg",
+  "imageAlt": "Java compilation and execution diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Principles as decision tools",
+      "paragraphs": [
+        "DRY reduces duplicated knowledge rather than forbidding every repeated line. KISS favors the simplest design that expresses the real requirements; YAGNI delays speculative features. Separation of concerns isolates policies from transport and persistence, loose coupling reduces change propagation, and high cohesion keeps related behavior together. Composition can vary behavior without inheriting an implementation’s entire contract.",
+        "Dependency inversion directs dependencies toward stable policy contracts. The Law of Demeter limits chains of knowledge about object internals, but it does not ban useful fluent APIs. Clean and hexagonal architectures express a domain/application core reached through ports and adapters. Domain-driven design organizes around language and bounded contexts; it is not simply naming a package domain."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "A practical boundary",
+      "paragraphs": [
+        "The reservation use case depends on a store port and defines its own invariants. A memory adapter demonstrates the contract without mixing HTTP or database code into the policy. For a real database adapter, the availability check and state update must share a transaction or an atomic conditional update; a clean interface alone cannot prevent races."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "ReservationDesignDemo",
+          "description": "Apply SOLID, clean architecture, and domain boundaries to a reservation use case with replaceable storage.",
+          "files": [
+            {
+              "filename": "ReservationDesignDemo.java",
+              "language": "java",
+              "value": "import java.util.HashMap;\nimport java.util.Map;\nimport java.util.Objects;\n\npublic class ReservationDesignDemo {\n    record Reservation(String id, String room) {}\n    interface ReservationStore {\n        boolean reserveIfAvailable(Reservation reservation);\n    }\n    static final class ReserveRoom {\n        private final ReservationStore store;\n        ReserveRoom(ReservationStore store) { this.store = Objects.requireNonNull(store); }\n        Reservation execute(String requestId, String room) {\n            if (requestId == null || requestId.isBlank() || room == null || room.isBlank()) {\n                throw new IllegalArgumentException(\"Request and room are required\");\n            }\n            Reservation reservation = new Reservation(requestId, room);\n            if (!store.reserveIfAvailable(reservation)) {\n                throw new IllegalStateException(\"Room unavailable or request conflicts\");\n            }\n            return reservation;\n        }\n    }\n    static final class MemoryReservations implements ReservationStore {\n        private final Map<String, Reservation> byRoom = new HashMap<>();\n        private final Map<String, Reservation> byRequest = new HashMap<>();\n        public synchronized boolean reserveIfAvailable(Reservation value) {\n            Reservation previous = byRequest.get(value.id());\n            if (previous != null) return previous.equals(value);\n            if (byRoom.containsKey(value.room())) return false;\n            byRoom.put(value.room(), value);\n            byRequest.put(value.id(), value);\n            return true;\n        }\n    }\n    public static void main(String[] args) {\n        ReserveRoom useCase = new ReserveRoom(new MemoryReservations());\n        System.out.println(useCase.execute(\"request-1\", \"A101\"));\n        System.out.println(useCase.execute(\"request-1\", \"A101\"));\n        try { useCase.execute(\"request-2\", \"A101\"); }\n        catch (IllegalStateException conflict) { System.out.println(conflict.getMessage()); }\n    }\n}\n"
+            }
+          ],
+          "result": "Repeating the same request returns the same reservation; a different request for the occupied room fails.",
+          "discussion": [
+            "The store contract names the atomic operation the use case needs, rather than exposing unrelated CRUD operations and hoping callers compose them safely.",
+            "The memory implementation synchronizes both indexes as one invariant. Its idempotency survives only within this process lifetime; a production implementation requires durable unique keys."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not add layers that merely forward arguments without isolating a meaningful decision.",
+        "DDD aggregates should enforce invariants without becoming giant containers for unrelated entities."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "What belongs in a controller versus an application service?",
+        "The controller translates HTTP concerns and validates representation; the use case coordinates domain policy and durable work. Neither should depend on the other’s concrete framework internals."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "SOLID principles",
+          "paragraphs": [
+            "SOLID guides responsibility, extensibility, substitution, interface size, and dependency direction. Evaluate the actual invariant and change pressure instead of blindly adding abstraction layers."
+          ]
+        },
+        {
+          "title": "DRY",
+          "paragraphs": [
+            "DRY removes duplicated knowledge that would otherwise diverge. Similar-looking code can represent independent policies, so premature unification can create harmful coupling."
+          ]
+        },
+        {
+          "title": "KISS",
+          "paragraphs": [
+            "KISS favors a design with few concepts that clearly handles present requirements. Simplicity must include failure and ownership rules, not merely the shortest source file."
+          ]
+        },
+        {
+          "title": "YAGNI",
+          "paragraphs": [
+            "YAGNI delays speculative capabilities until justified. It does not justify skipping essential integrity, authorization, or recovery requirements already implied by the business workflow."
+          ]
+        },
+        {
+          "title": "Separation of concerns",
+          "paragraphs": [
+            "Separate transport, policy, persistence, and operational concerns where their reasons to change differ. A boundary is useful when it isolates real decisions rather than just forwarding arguments."
+          ]
+        },
+        {
+          "title": "Loose coupling",
+          "paragraphs": [
+            "Loose coupling limits knowledge of another component's representation and lifecycle. Interfaces help only when their semantics do not leak the entire underlying framework or schema."
+          ]
+        },
+        {
+          "title": "High cohesion",
+          "paragraphs": [
+            "High cohesion keeps related rules and state together. Splitting one invariant across many services can reduce cohesion even if each individual class is small."
+          ]
+        },
+        {
+          "title": "Composition over inheritance",
+          "paragraphs": [
+            "Composition delegates behavior to collaborators without inheriting an entire superclass contract. Use inheritance when substitutability is genuine rather than only to reuse a convenient method."
+          ]
+        },
+        {
+          "title": "Dependency inversion",
+          "paragraphs": [
+            "High-level policy should depend on stable capabilities rather than infrastructure details. Define ports around needed atomic operations, not an overgeneralized repository that hides no decision."
+          ]
+        },
+        {
+          "title": "Law of Demeter",
+          "paragraphs": [
+            "The Law of Demeter discourages unnecessary knowledge of distant object structure. Prefer a meaningful operation over long navigation chains, without banning every fluent or immutable transformation API."
+          ]
+        },
+        {
+          "title": "Clean Code",
+          "paragraphs": [
+            "Clean code makes intent, naming, invariants, and failure behavior understandable. Formatting matters, but correctness and a clear responsibility model matter more than stylistic slogans."
+          ]
+        },
+        {
+          "title": "Clean Architecture",
+          "paragraphs": [
+            "Clean Architecture keeps core policies independent of delivery and storage frameworks through dependency direction. Excessive layers without independent policies add ceremony rather than isolation."
+          ]
+        },
+        {
+          "title": "Hexagonal Architecture",
+          "paragraphs": [
+            "Hexagonal architecture connects an application through ports and adapters. Inbound adapters invoke use cases; outbound adapters implement required capabilities such as durable reservation or notification delivery."
+          ]
+        },
+        {
+          "title": "Domain-Driven Design",
+          "paragraphs": [
+            "DDD uses domain language, bounded contexts, entities, values, aggregates, and explicit invariants. It is a modeling practice, not a requirement to turn every data table into a microservice."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Java 21 API reference",
+      "href": "https://docs.oracle.com/en/java/javase/21/docs/api/index.html"
+    }
+  ]
+}

@@ -5,32 +5,22 @@ export const guide: Guide = {
   title: "Coding & DSA",
   category: "Problem solving",
   description:
-    "Learn algorithms from your Java code: problem contracts, invariants, line explanations, dry runs, complexity, and edge cases.",
+    "Learn algorithms through Java: problem contracts, invariants, line explanations, dry runs, complexity, and edge cases.",
   prerequisites:
     "Basic Java syntax, arrays, loops, and methods. Start with Two Sum and windows, then progress to graphs and dynamic programming.",
   imageAlt: "Understand a problem, trace an algorithm, inspect its code, and check edge cases.",
   caption: "Reason about the algorithm first, then connect each operation to the implementation.",
-  relatedGuides: [
-    "coding-assessments-medium",
-    "coding-assessments",
-    "dsa-patterns",
-    "dsa-playground",
-    "java-dsa-streams",
-    "modern-java"
-  ],
   sections: [
     {
       id: "problem-solving",
       title: "A repeatable problem-solving method",
       paragraphs: [
         "Start by restating the input, the required output, and the constraints. Decide whether empty input, negative values, duplicate values, mutation, and a missing result are allowed. Work through a tiny example before choosing a data structure.",
-        "Explain a simple correct approach first, then identify its repeated work. A lookup table, sorted order, a rolling window, or a cached subproblem can eliminate that work. Keep a sentence describing the invariant that stays true after every step.",
-        "The six codebooks preserve all six supplied Java files. Author notes explain each problem, and the line walkthroughs explain language operations. The worked examples below add algorithm-specific reasoning, manual traces, costs, and known limitations."
+        "Explain a simple correct approach first, then identify its repeated work. A lookup table, sorted order, a rolling window, or a cached subproblem can eliminate that work. Keep a sentence describing the invariant that stays true after every step."
       ],
       bullets: [
         "The traces below are derived by reading the source; they are not recorded execution results.",
-        "Use the source download for complete imports, helper types, and the original main runner.",
-        "The source snapshots are educational examples, not a claim that every unrestricted input is handled."
+        "The examples are educational, not a claim that every unrestricted input is handled."
       ]
     },
     {
@@ -46,7 +36,7 @@ export const guide: Guide = {
       id: "two-sum",
       title: "Two Sum: remember the complement",
       paragraphs: [
-        "Given prices [15, 40, 25, 10, 60] and a target of 65, return two different indices whose values add to the target. The implementation in Main.java returns [1, 2]; if no pair exists it returns an empty array.",
+        "Given prices [15, 40, 25, 10, 60] and a target of 65, return two different indices whose values add to the target. The implementation in Solution.java returns [1, 2]; if no pair exists it returns an empty array.",
         "Before iteration i, seen contains only earlier values and their indices. Looking up target - nums[i] therefore finds a valid distinct partner. Insert the current value only after the lookup."
       ],
       bullets: [
@@ -56,7 +46,7 @@ export const guide: Guide = {
       ],
       code: {
         language: "java",
-        filename: "Main.java",
+        filename: "Solution.java",
         value: `    // ---------------------------------------------------------------- 4
     /** O(n): remember what we've seen, look for the complement. */
     public static int[] twoSum(int[] nums, int target) {
@@ -69,7 +59,6 @@ export const guide: Guide = {
         return new int[0];
     }
 `,
-        startLine: 212
       },
       dryRun: {
         columns: [
@@ -125,7 +114,7 @@ export const guide: Guide = {
       ],
       code: {
         language: "java",
-        filename: "Main.java",
+        filename: "Solution.java",
         value: `    // ---------------------------------------------------------------- 5
     /** Longest substring without repeating characters. O(n). */
     public static int longestUniqueWindow(String s) {
@@ -139,7 +128,6 @@ export const guide: Guide = {
         return best;
     }
 `,
-        startLine: 224
       },
       dryRun: {
         columns: [
@@ -220,7 +208,7 @@ export const guide: Guide = {
       ],
       code: {
         language: "java",
-        filename: "Main.java",
+        filename: "Solution.java",
         value: `    // ---------------------------------------------------------------- 6
     /** Builds are good...good,bad...bad. Find the first bad one in O(log n). */
     public static int firstBadBuild(boolean[] bad) {
@@ -233,7 +221,6 @@ export const guide: Guide = {
         return ans;
     }
 `,
-        startLine: 237
       },
       dryRun: {
         columns: [
@@ -292,7 +279,7 @@ export const guide: Guide = {
       ],
       code: {
         language: "java",
-        filename: "Main.java",
+        filename: "Solution.java",
         value: `    // ---------------------------------------------------------------- 1
     /** O(n): only start counting from numbers that begin a run. */
     public static int longestConsecutive(int[] nums) {
@@ -311,7 +298,6 @@ export const guide: Guide = {
         return best;
     }
 `,
-        startLine: 113
       },
       dryRun: {
         columns: [
@@ -351,7 +337,7 @@ export const guide: Guide = {
       pitfalls: [
         "Integer.MIN_VALUE - 1 and Integer.MAX_VALUE + 1 overflow in the original example; guard these boundaries for unrestricted int input.",
         "Set iteration order is unspecified; the maximum length is order-independent.",
-        "The Main.java implementation returns 0 for null and empty input."
+        "The Solution.java implementation returns 0 for null and empty input."
       ]
     },
     {
@@ -368,7 +354,7 @@ export const guide: Guide = {
       ],
       code: {
         language: "java",
-        filename: "Main.java",
+        filename: "Solution.java",
         value: `    // ---------------------------------------------------------------- 7
     public static int[][] mergeIntervals(int[][] intervals) {
         if (intervals.length == 0) return new int[0][];
@@ -385,7 +371,6 @@ export const guide: Guide = {
         return merged.toArray(new int[0][]);
     }
 `,
-        startLine: 249
       },
       dryRun: {
         columns: [
@@ -442,7 +427,7 @@ export const guide: Guide = {
       ],
       code: {
         language: "java",
-        filename: "Main.java",
+        filename: "Solution.java",
         value: `    // ---------------------------------------------------------------- 8
     /** Kahn's algorithm. Throws if there is a circular dependency. */
     public static List<String> buildOrder(Map<String, List<String>> deps) {
@@ -471,7 +456,6 @@ export const guide: Guide = {
         return order;
     }
 `,
-        startLine: 265
       },
       dryRun: {
         columns: [
@@ -528,7 +512,7 @@ export const guide: Guide = {
       ],
       code: {
         language: "java",
-        filename: "Main.java",
+        filename: "Solution.java",
         value: `    // ---------------------------------------------------------------- 9
     static class UnionFind {
         private final int[] parent, rank;
@@ -559,7 +543,6 @@ export const guide: Guide = {
         int components() { return components; }
     }
 `,
-        startLine: 293
       },
       dryRun: {
         columns: [
@@ -617,7 +600,7 @@ export const guide: Guide = {
       ],
       code: {
         language: "java",
-        filename: "Main.java",
+        filename: "Solution.java",
         value: `    // ---------------------------------------------------------------- 3
     static void addRoad(Map<String, Map<String, Integer>> g, String a, String b, int w) {
         g.computeIfAbsent(a, k -> new HashMap<>()).put(b, w);
@@ -645,7 +628,6 @@ export const guide: Guide = {
         return dist;
     }
 `,
-        startLine: 185
       },
       dryRun: {
         columns: [
@@ -703,7 +685,7 @@ export const guide: Guide = {
       ],
       code: {
         language: "java",
-        filename: "Main.java",
+        filename: "Solution.java",
         value: `    // ---------------------------------------------------------------- 2
     static class Node {
         final int x, y, g, f;
@@ -758,7 +740,6 @@ export const guide: Guide = {
         return path;
     }
 `,
-        startLine: 131
       },
       dryRun: {
         columns: [
@@ -838,7 +819,7 @@ export const guide: Guide = {
       ],
       code: {
         language: "java",
-        filename: "Main.java",
+        filename: "Solution.java",
         value: `    // ---------------------------------------------------------------- 10
     static class LRUCache<K, V> {
         private final int capacity;
@@ -858,7 +839,6 @@ export const guide: Guide = {
         List<K> keys() { return new ArrayList<>(map.keySet()); }
     }
 `,
-        startLine: 323
       },
       dryRun: {
         columns: [
@@ -914,7 +894,7 @@ export const guide: Guide = {
       ],
       code: {
         language: "java",
-        filename: "Main.java",
+        filename: "Solution.java",
         value: `    // ---------------------------------------------------------------- 11
     /** Count with a map, keep the K largest with a min-heap. O(n log k). */
     public static List<String> topKFrequent(String[] items, int k) {
@@ -932,7 +912,6 @@ export const guide: Guide = {
         return result;
     }
 `,
-        startLine: 342
       },
       dryRun: {
         columns: [
@@ -989,7 +968,7 @@ export const guide: Guide = {
       ],
       code: {
         language: "java",
-        filename: "Main.java",
+        filename: "Solution.java",
         value: `    // ---------------------------------------------------------------- 12
     /** Classic 0/1 knapsack using a 1D DP array. O(n * budget). */
     public static int knapsack(int[] cost, int[] value, int budget) {
@@ -1002,7 +981,6 @@ export const guide: Guide = {
         return dp[budget];
     }
 `,
-        startLine: 359
       },
       dryRun: {
         columns: [
@@ -1060,7 +1038,7 @@ export const guide: Guide = {
       ],
       code: {
         language: "java",
-        filename: "Main.java",
+        filename: "Solution.java",
         value: `    // ---------------------------------------------------------------- 13
     static class Trie {
         private static class TrieNode {
@@ -1097,7 +1075,6 @@ export const guide: Guide = {
         }
     }
 `,
-        startLine: 371
       },
       dryRun: {
         columns: [
@@ -1155,7 +1132,7 @@ export const guide: Guide = {
       ],
       code: {
         language: "java",
-        filename: "Main.java",
+        filename: "Solution.java",
         value: `    // ---------------------------------------------------------------- 14
     /** Min-heap holds the current head of each list. O(N log k). */
     public static List<Integer> mergeKSorted(List<List<Integer>> lists) {
@@ -1176,7 +1153,6 @@ export const guide: Guide = {
         return out;
     }
 }`,
-        startLine: 407
       },
       dryRun: {
         columns: [
@@ -1222,21 +1198,6 @@ export const guide: Guide = {
         "Every input list must already be sorted.",
         "Empty inner lists are supported; null lists are not.",
         "Track the list index separately from the position within that list."
-      ]
-    },
-    {
-      id: "source-caveats",
-      title: "Read the source critically",
-      paragraphs: [
-        "The snapshots preserve the original source, including its comments. Some comments simplify complexity or compatibility. Main.java uses APIs beyond Java 8; WitchJava21Prep.java requires Java 21. Use a JDK compatible with each file rather than assuming the whole collection shares one minimum version.",
-        "The source’s input assumptions matter. For example, the medium merge-interval problem accesses the first interval without checking n = 0; some minimum-window implementations require a nonempty target; integer arithmetic in consecutive runs can wrap around. Treat these as review exercises before adapting the programs to general inputs.",
-        "The assessment files first read a problem selector. That selector belongs to their practice runner and must not be added to an online judge’s actual input unless its statement explicitly asks for it. Preserve required helper methods and imports when extracting a solution."
-      ],
-      bullets: [
-        "HashMap iteration and heap ties can make equally valid output orders differ.",
-        "Records and unmodifiable collections do not make referenced objects deeply immutable.",
-        "Virtual threads help scale blocking tasks; they do not make CPU-intensive algorithms inherently faster.",
-        "Expected outputs in source comments and dry runs are explanatory; the Java examples have not been executed for this documentation update."
       ]
     }
   ],

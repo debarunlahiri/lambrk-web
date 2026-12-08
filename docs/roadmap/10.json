@@ -1,0 +1,257 @@
+{
+  "slug": "roadmap-10-advanced-java-concurrency",
+  "title": "Advanced Java Concurrency",
+  "category": "Core Java",
+  "description": "Bound external-call concurrency using virtual threads, timeouts, cancellation, and concurrent result aggregation.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/java.svg",
+  "imageAlt": "Java compilation and execution diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Executors and coordination",
+      "paragraphs": [
+        "ExecutorService separates task submission from execution. ThreadPoolExecutor exposes worker bounds, queueing, rejection, and lifecycle; ScheduledExecutorService schedules delayed or periodic work. Future represents one eventual result, while CompletableFuture composes stages and failures. ForkJoinPool uses work stealing for splittable CPU work. Thread-pool sizing depends on blocking time, CPU capacity, downstream limits, and latency budgets rather than a universal formula.",
+        "ReentrantLock supports interruptible or timed acquisition; ReadWriteLock separates reads and writes; StampedLock supports optimistic reads that must be validated. Semaphore limits permits, CountDownLatch is one-shot, CyclicBarrier coordinates repeated rounds, and Phaser supports dynamic participants. BlockingQueue provides safe handoff; ConcurrentHashMap provides documented per-operation guarantees; CopyOnWriteArrayList favors frequent reads and rare writes."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Memory ordering and scalable work",
+      "paragraphs": [
+        "The Java Memory Model specifies permitted observations and happens-before relationships. Monitor release/acquire, volatile access, thread start/join, and concurrency utilities provide ordering guarantees. AtomicInteger and AtomicReference use atomic update operations often backed by CAS. ABA means a location changed A to B to A, so value equality alone can hide intervening changes; version-stamped state can help.",
+        "Virtual threads are lightweight Java threads suited to many blocking tasks, not extra CPU cores. A virtual-thread-per-task executor is not a downstream rate limiter. Use permits or connection limits to protect scarce resources. Lock-free algorithms avoid a particular locking mechanism but do not automatically guarantee fairness or simple correctness."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "ConcurrentLookupDemo",
+          "description": "Bound external-call concurrency using virtual threads, timeouts, cancellation, and concurrent result aggregation.",
+          "files": [
+            {
+              "filename": "ConcurrentLookupDemo.java",
+              "language": "java",
+              "value": "import java.time.Duration;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.concurrent.ConcurrentHashMap;\nimport java.util.concurrent.Executors;\nimport java.util.concurrent.Future;\nimport java.util.concurrent.Semaphore;\nimport java.util.concurrent.TimeUnit;\nimport java.util.concurrent.atomic.AtomicInteger;\n\npublic class ConcurrentLookupDemo {\n    static String lookup(int id) throws InterruptedException {\n        Thread.sleep(Duration.ofMillis(20));\n        return \"product-\" + id;\n    }\n    public static void main(String[] args) throws Exception {\n        Semaphore downstream = new Semaphore(2);\n        Map<Integer, String> results = new ConcurrentHashMap<>();\n        AtomicInteger completed = new AtomicInteger();\n        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {\n            List<Future<?>> tasks = List.of(1, 2, 3, 4).stream()\n                .<Future<?>>map(id -> executor.submit(() -> {\n                    boolean acquired = false;\n                    try {\n                        acquired = downstream.tryAcquire(1, TimeUnit.SECONDS);\n                        if (!acquired) throw new IllegalStateException(\"Capacity unavailable\");\n                        results.put(id, lookup(id));\n                        completed.incrementAndGet();\n                    } catch (InterruptedException failure) {\n                        Thread.currentThread().interrupt();\n                        throw new RuntimeException(failure);\n                    } finally {\n                        if (acquired) downstream.release();\n                    }\n                })).toList();\n            try {\n                for (Future<?> task : tasks) task.get(2, TimeUnit.SECONDS);\n            } catch (Exception failure) {\n                tasks.forEach(task -> task.cancel(true));\n                throw failure;\n            }\n        }\n        System.out.println(\"Completed: \" + completed.get());\n        System.out.println(new java.util.TreeMap<>(results));\n    }\n}\n"
+            }
+          ],
+          "result": "Four lookups complete with at most two tasks inside the simulated downstream operation. Results are printed in ID order.",
+          "discussion": [
+            "The permit is released only after successful acquisition, including when lookup fails. Future.get surfaces task failures instead of silently losing them.",
+            "The per-future timeout is not an overall request deadline. A production request should calculate one deadline and pass the remaining budget through each blocking boundary."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Executor.close can wait for tasks that ignore interruption; design cooperative cancellation.",
+        "CompletableFuture stages do not automatically inherit ThreadLocal request context."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Why can unlimited virtual threads still overload a database?",
+        "Thread creation is cheap relative to platform threads, but connections, database CPU, lock capacity, and request budgets remain finite. Bound the actual scarce resource."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Executor Framework",
+          "paragraphs": [
+            "Executors separate submission from execution policy and lifecycle. The abstraction does not automatically bound queued work or decide how failed tasks are surfaced."
+          ]
+        },
+        {
+          "title": "ExecutorService",
+          "paragraphs": [
+            "ExecutorService returns futures and exposes orderly/immediate shutdown requests. Submitted-task failures must be observed through results or explicit handlers rather than assumed to reach the caller."
+          ]
+        },
+        {
+          "title": "ThreadPoolExecutor",
+          "paragraphs": [
+            "ThreadPoolExecutor configures workers, queue, keep-alive, thread creation, and rejection. An unbounded queue can prevent maximumPoolSize from providing the expected overload protection."
+          ]
+        },
+        {
+          "title": "ScheduledExecutorService",
+          "paragraphs": [
+            "ScheduledExecutorService schedules delayed and periodic tasks. A failing periodic task can stop future executions according to its contract, so report failures and define recovery deliberately."
+          ]
+        },
+        {
+          "title": "Future",
+          "paragraphs": [
+            "Future represents one eventual result with waiting, timeout, cancellation, and failure access. Cancellation is a request and cannot guarantee immediate termination of uncooperative work."
+          ]
+        },
+        {
+          "title": "CompletableFuture",
+          "paragraphs": [
+            "CompletableFuture composes asynchronous stages and recovery. Choose executors for blocking stages explicitly and distinguish recovering a failure from silently returning misleading data."
+          ]
+        },
+        {
+          "title": "ForkJoinPool",
+          "paragraphs": [
+            "ForkJoinPool runs split/join tasks using worker-local queues. It suits recursively decomposable CPU work better than arbitrary blocking operations on the shared common pool."
+          ]
+        },
+        {
+          "title": "Work stealing",
+          "paragraphs": [
+            "Work stealing lets an idle worker take work from another queue. It improves load balance but does not eliminate task-splitting overhead, contention, or dependency deadlocks."
+          ]
+        },
+        {
+          "title": "ReentrantLock",
+          "paragraphs": [
+            "ReentrantLock allows repeated acquisition by its owner and offers timed/interruptible acquisition. Release in finally and define whether fairness is actually needed."
+          ]
+        },
+        {
+          "title": "ReadWriteLock",
+          "paragraphs": [
+            "ReadWriteLock allows concurrent readers and exclusive writers under its policy. Read-heavy workloads can benefit, but promotion, write starvation, and short-operation overhead need evaluation."
+          ]
+        },
+        {
+          "title": "StampedLock",
+          "paragraphs": [
+            "StampedLock supplies stamped read/write modes and optimistic reads. Validate the stamp after reading and do not treat it as a reentrant drop-in replacement for synchronized."
+          ]
+        },
+        {
+          "title": "Semaphore",
+          "paragraphs": [
+            "Semaphore bounds simultaneous permit holders. Release only after acquisition and remember it limits concurrency, not requests per second."
+          ]
+        },
+        {
+          "title": "CountDownLatch",
+          "paragraphs": [
+            "CountDownLatch lets participants wait for a fixed count to reach zero. It is one-shot; time out waits and ensure failed workers cannot leave callers blocked indefinitely."
+          ]
+        },
+        {
+          "title": "CyclicBarrier",
+          "paragraphs": [
+            "CyclicBarrier coordinates repeated rounds among a fixed participant count. Broken barriers and failed participants need handling or later rounds can never progress."
+          ]
+        },
+        {
+          "title": "Phaser",
+          "paragraphs": [
+            "Phaser coordinates phases with dynamic registration. Deregister failed/completed participants correctly so the phase cannot wait forever for work that no longer exists."
+          ]
+        },
+        {
+          "title": "BlockingQueue",
+          "paragraphs": [
+            "BlockingQueue combines safe handoff with optional bounded capacity and blocking waits. Choose capacity, timeout, ordering, and shutdown behavior as business/backpressure decisions."
+          ]
+        },
+        {
+          "title": "ConcurrentHashMap",
+          "paragraphs": [
+            "ConcurrentHashMap supports concurrent operations and atomic per-key helpers. It does not make workflows spanning several keys or external resources transactional."
+          ]
+        },
+        {
+          "title": "CopyOnWriteArrayList",
+          "paragraphs": [
+            "CopyOnWriteArrayList gives snapshot-style iteration by copying on writes. It favors small read-heavy lists; frequent writes or large arrays create allocation and copy costs."
+          ]
+        },
+        {
+          "title": "AtomicInteger",
+          "paragraphs": [
+            "AtomicInteger provides indivisible numeric updates and ordering guarantees. It protects one value, not a multi-field invariant such as decrementing inventory and appending an audit record."
+          ]
+        },
+        {
+          "title": "AtomicReference",
+          "paragraphs": [
+            "AtomicReference atomically replaces one reference. Referenced mutable objects still require their own policy; immutable state snapshots make CAS-based updates easier to reason about."
+          ]
+        },
+        {
+          "title": "Compare-And-Swap (CAS)",
+          "paragraphs": [
+            "CAS writes a replacement only if the current value matches an expected one. Retry loops must tolerate contention and must not repeat externally visible side effects during speculative computation."
+          ]
+        },
+        {
+          "title": "ABA problem",
+          "paragraphs": [
+            "ABA occurs when a value returns to its original representation after an intervening change. Version stamps or different ownership strategies can distinguish the otherwise invisible history."
+          ]
+        },
+        {
+          "title": "Lock-free programming",
+          "paragraphs": [
+            "Lock-free progress means system-wide progress under a specified algorithm, not that every thread completes quickly. Correct memory ordering and reclamation still require careful reasoning."
+          ]
+        },
+        {
+          "title": "Java Memory Model",
+          "paragraphs": [
+            "The Java Memory Model defines legal observations and ordering between threads. Source statement order alone is not a sufficient cross-thread visibility contract."
+          ]
+        },
+        {
+          "title": "Happens-before relationship",
+          "paragraphs": [
+            "A happens-before relationship ensures relevant prior writes are visible to a later action. Monitor edges, volatile edges, start/join, and utility contracts create such guarantees."
+          ]
+        },
+        {
+          "title": "Memory visibility",
+          "paragraphs": [
+            "Visibility concerns whether another thread observes a write. Mutual exclusion and atomicity are related but distinct; a visible compound update can still lose a race."
+          ]
+        },
+        {
+          "title": "Thread pool sizing",
+          "paragraphs": [
+            "Size pools from CPU capacity, blocking ratio, queueing budget, and downstream limits. Use measurements and bounded rejection instead of a universal formula copied without workload context."
+          ]
+        },
+        {
+          "title": "Virtual threads",
+          "paragraphs": [
+            "Virtual threads support large numbers of mostly blocking tasks at lower scheduling/resource cost. They do not increase CPU cores or remove downstream connection/throughput limits."
+          ]
+        },
+        {
+          "title": "Platform threads vs virtual threads",
+          "paragraphs": [
+            "Platform threads map more directly to OS thread resources; virtual threads are scheduled by the JVM. Both require correct synchronization, cancellation, and resource limits."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Java 21 API reference",
+      "href": "https://docs.oracle.com/en/java/javase/21/docs/api/index.html"
+    }
+  ]
+}

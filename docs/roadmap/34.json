@@ -1,0 +1,185 @@
+{
+  "slug": "roadmap-34-microservices-fundamentals",
+  "title": "Microservices Fundamentals",
+  "category": "Microservices",
+  "description": "Define a service boundary and call a downstream catalog with explicit timeouts and response validation.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Boundaries before deployment topology",
+      "paragraphs": [
+        "A monolith deploys as one unit; a modular monolith can still have strong internal boundaries. Microservices deploy independently and usually own data per bounded context, trading local calls and transactions for distributed communication. Service-oriented architecture is a broader integration family. Decompose around business ownership and change patterns, not one service per database table.",
+        "Synchronous REST or gRPC waits for a response; asynchronous events decouple immediate availability but introduce eventual consistency, ordering, and replay decisions. Database-per-service means other services use published contracts instead of directly joining private tables. DDD bounded contexts separate meanings even when words such as Customer occur in several domains."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Client choices and failure budgets",
+      "paragraphs": [
+        "RestClient supports synchronous fluent HTTP access, WebClient supports reactive composition, and OpenFeign generates declarative clients through additional integration. RestTemplate remains common in existing code; migration should follow the selected framework version rather than mixing APIs indiscriminately. gRPC adds schema-driven RPC and streaming with its own infrastructure requirements.",
+        "The example uses Java’s standard HTTP client to make connect/request timeouts unmistakable. A real service also propagates an overall deadline, bounds response size, validates content, and avoids retrying non-idempotent requests without a safe identity protocol."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "CatalogHttpClient",
+          "description": "Define a service boundary and call a downstream catalog with explicit timeouts and response validation.",
+          "files": [
+            {
+              "filename": "CatalogHttpClient.java",
+              "language": "java",
+              "value": "package training;\nimport java.io.IOException;\nimport java.net.URI;\nimport java.net.http.HttpClient;\nimport java.net.http.HttpRequest;\nimport java.net.http.HttpResponse;\nimport java.time.Duration;\n\npublic final class CatalogHttpClient implements AutoCloseable {\n    private final URI base;\n    private final HttpClient client;\n    public CatalogHttpClient(URI base) {\n        if (!\"https\".equals(base.getScheme())) throw new IllegalArgumentException(\"HTTPS required\");\n        this.base = base;\n        this.client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(1)).build();\n    }\n    public String find(String sku) throws IOException, InterruptedException {\n        if (!sku.matches(\"[A-Z0-9-]{1,40}\")) throw new IllegalArgumentException(\"Invalid SKU\");\n        HttpRequest request = HttpRequest.newBuilder(base.resolve(\"/api/catalog/\" + sku))\n            .timeout(Duration.ofSeconds(2)).header(\"Accept\", \"application/json\").GET().build();\n        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());\n        if (response.statusCode() == 404) throw new IllegalArgumentException(\"Unknown SKU\");\n        if (response.statusCode() != 200) throw new IOException(\"Catalog status \" + response.statusCode());\n        if (!response.headers().firstValue(\"Content-Type\").orElse(\"\").contains(\"application/json\")) {\n            throw new IOException(\"Unexpected representation\");\n        }\n        return response.body();\n    }\n    public void close() { client.close(); }\n}\n"
+            }
+          ],
+          "result": "Against a compatible HTTPS catalog, valid reads return its JSON body; unknown products and unexpected statuses are surfaced distinctly.",
+          "discussion": [
+            "The client accepts a configured service origin instead of a user-supplied URL, reducing request-routing ambiguity. SKU validation prevents arbitrary path construction.",
+            "BodyHandlers.ofString is intentionally simple and buffers the response; a production client must enforce a payload ceiling and deserialize a validated DTO before trusting the result."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not make every service synchronously call every other service on the critical path.",
+        "Avoid exposing internal service URLs directly from untrusted request parameters."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "When is a modular monolith a better starting point?",
+        "When one team owns a cohesive domain and independent scaling/deployment does not yet justify distributed operational cost. Preserve boundaries so extraction remains possible."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Monolithic architecture",
+          "paragraphs": [
+            "A monolith is deployed as one unit and can call modules in process with local transactions. It is often the simplest start, provided internal boundaries are maintained."
+          ]
+        },
+        {
+          "title": "Modular monolith",
+          "paragraphs": [
+            "A modular monolith has one deployment with enforced module boundaries and owned data. It gives clearer design without distributed failure, and modules can be extracted later."
+          ]
+        },
+        {
+          "title": "Microservices architecture",
+          "paragraphs": [
+            "Microservices are independently deployable services owned around business capabilities. They allow separate release and scaling at the price of network failure, data consistency, and operational cost."
+          ]
+        },
+        {
+          "title": "Service-oriented architecture",
+          "paragraphs": [
+            "Service-oriented architecture organizes enterprise capabilities as reusable services, historically often through a central bus. Microservices favor smaller ownership boundaries and simpler pipes."
+          ]
+        },
+        {
+          "title": "Service decomposition",
+          "paragraphs": [
+            "Service decomposition decides where boundaries fall. Split by business capability and change patterns, not by technical layer, and watch for services that must always deploy together."
+          ]
+        },
+        {
+          "title": "Domain-Driven Design",
+          "paragraphs": [
+            "Domain-Driven Design models software with the language and rules of the business. Strategic design identifies subdomains and boundaries; tactical patterns include entities, value objects, and aggregates."
+          ]
+        },
+        {
+          "title": "Bounded contexts",
+          "paragraphs": [
+            "A bounded context is the area where a model and its terms have one meaning. Translate between contexts through explicit contracts instead of sharing one universal model."
+          ]
+        },
+        {
+          "title": "Database per service",
+          "paragraphs": [
+            "Database per service means only the owning service accesses its data. Other services use APIs or events, so cross-service joins and transactions need different designs."
+          ]
+        },
+        {
+          "title": "Synchronous communication",
+          "paragraphs": [
+            "Synchronous communication waits for a response and is easy to follow. It couples availability and latency, so set deadlines and avoid long call chains."
+          ]
+        },
+        {
+          "title": "Asynchronous communication",
+          "paragraphs": [
+            "Asynchronous communication sends messages without waiting for completion. It absorbs bursts and decouples availability but requires duplicate handling, ordering decisions, and visible status."
+          ]
+        },
+        {
+          "title": "Event-driven architecture",
+          "paragraphs": [
+            "Event-driven architecture publishes facts that have happened for interested consumers. Version event contracts and publish reliably, for example through an outbox."
+          ]
+        },
+        {
+          "title": "REST communication",
+          "paragraphs": [
+            "REST models resources over HTTP using standard methods and status codes. Define versioning, pagination, error format, and idempotency for retried commands."
+          ]
+        },
+        {
+          "title": "gRPC",
+          "paragraphs": [
+            "gRPC uses Protocol Buffers and HTTP/2 for typed unary and streaming calls. It is efficient between services; set deadlines and evolve field numbers carefully."
+          ]
+        },
+        {
+          "title": "OpenFeign",
+          "paragraphs": [
+            "OpenFeign generates HTTP clients from annotated interfaces. Spring Cloud OpenFeign is considered feature complete, so compare it with Spring's HTTP interface clients for new work."
+          ]
+        },
+        {
+          "title": "RestClient",
+          "paragraphs": [
+            "RestClient is the synchronous fluent HTTP client introduced in Spring Framework 6.1. Configure the request factory with timeouts and handle error statuses explicitly."
+          ]
+        },
+        {
+          "title": "RestTemplate",
+          "paragraphs": [
+            "RestTemplate is the older synchronous template-style client. It remains common in existing code, while RestClient is the preferred choice for new synchronous calls."
+          ]
+        },
+        {
+          "title": "WebClient",
+          "paragraphs": [
+            "WebClient supports non-blocking and streaming HTTP calls. Calling block in a servlet application is possible, but never block on a reactive event loop thread."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

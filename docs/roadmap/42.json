@@ -1,0 +1,197 @@
+{
+  "slug": "roadmap-42-cloud-computing",
+  "title": "Cloud Computing",
+  "category": "DevOps and Cloud",
+  "description": "Compare cloud execution models and implement an object-storage boundary with a fully working local adapter.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Choose managed responsibility",
+      "paragraphs": [
+        "IaaS exposes virtual infrastructure, PaaS manages more application runtime, and SaaS provides a finished service. Virtual machines offer broad control; managed containers reduce host management; functions favor event-driven execution with runtime limits and cold-start tradeoffs. Object storage provides key-based blobs, not ordinary filesystem semantics. Managed databases still require schema, access, backup, and capacity decisions.",
+        "Load balancers route traffic, VPCs define private network boundaries, IAM governs identities and permissions, and autoscaling changes capacity using a policy and metrics. AWS EC2, S3, RDS, Lambda, ECS, and EKS fill different roles. Cloud Run, App Engine, Cloud Functions, GKE, and Cloud SQL provide corresponding Google Cloud capabilities with different runtime and operational contracts."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Keep storage semantics explicit",
+      "paragraphs": [
+        "A cloud integration needs identity, region, object naming, access policy, encryption, retention, and retry behavior. Do not embed cloud access keys in Java source. Prefer workload identity or short-lived credentials, and use signed URLs only with a bounded lifetime and intended object scope.",
+        "The adapter below is intentionally local and dependency-free so readers can understand the contract before selecting an SDK. It demonstrates safe key validation, atomic replacement where supported, and explicit ownership. A cloud adapter must document consistency, conditional-write behavior, and error mapping instead of pretending an object bucket is a mounted directory."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "ObjectStorageDemo",
+          "description": "Compare cloud execution models and implement an object-storage boundary with a fully working local adapter.",
+          "files": [
+            {
+              "filename": "ObjectStorageDemo.java",
+              "language": "java",
+              "value": "import java.io.IOException;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.nio.file.StandardCopyOption;\n\npublic class ObjectStorageDemo {\n    interface BlobStore {\n        void put(String key, byte[] bytes) throws IOException;\n        byte[] get(String key) throws IOException;\n    }\n    static final class LocalBlobStore implements BlobStore {\n        private final Path root;\n        LocalBlobStore(Path root) throws IOException {\n            this.root = root.toAbsolutePath().normalize();\n            Files.createDirectories(this.root);\n        }\n        private Path path(String key) {\n            if (!key.matches(\"[a-zA-Z0-9_-]{1,80}\")) throw new IllegalArgumentException(\"Invalid key\");\n            return root.resolve(key);\n        }\n        public void put(String key, byte[] bytes) throws IOException {\n            Path target = path(key);\n            Path temporary = Files.createTempFile(root, \"upload-\", \".tmp\");\n            try {\n                Files.write(temporary, bytes);\n                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE,\n                    StandardCopyOption.REPLACE_EXISTING);\n            } finally { Files.deleteIfExists(temporary); }\n        }\n        public byte[] get(String key) throws IOException { return Files.readAllBytes(path(key)); }\n    }\n    public static void main(String[] args) throws IOException {\n        Path root = Files.createTempDirectory(\"blob-training-\");\n        BlobStore store = new LocalBlobStore(root);\n        try {\n            store.put(\"invoice-1\", \"paid\".getBytes(java.nio.charset.StandardCharsets.UTF_8));\n            System.out.println(new String(store.get(\"invoice-1\"), java.nio.charset.StandardCharsets.UTF_8));\n        } finally {\n            Files.deleteIfExists(root.resolve(\"invoice-1\"));\n            Files.deleteIfExists(root);\n        }\n    }\n}\n"
+            }
+          ],
+          "result": "The local adapter writes and reads paid under invoice-1, then removes its training files. A filesystem without atomic-move support can reject the operation.",
+          "discussion": [
+            "The key contract rejects traversal and separators instead of concatenating arbitrary upload paths. This assumes an application-owned directory not writable by an attacker who could introduce symlinks.",
+            "Cloud providers need additional SDK-specific adapters and deployed IAM policies. This example does not claim to provision AWS or Google Cloud infrastructure."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Autoscaling application instances does not automatically scale the database or third-party quotas.",
+        "A Kubernetes Secret is not a complete secrets-management system."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "When should you use object storage rather than a service’s local filesystem?",
+        "Use it for durable shared blobs that must survive instance replacement. Define object permissions, lifecycle, upload limits, and metadata consistency separately from the application process."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "IaaS, PaaS and SaaS",
+          "paragraphs": [
+            "IaaS provides infrastructure you operate, PaaS runs your application on a managed platform, and SaaS delivers finished software. Responsibility shifts but never disappears entirely."
+          ]
+        },
+        {
+          "title": "Virtual machines",
+          "paragraphs": [
+            "Virtual machines emulate computers with their own operating systems. They give control, with patching and capacity management as your job."
+          ]
+        },
+        {
+          "title": "Serverless computing",
+          "paragraphs": [
+            "Serverless runs code or containers on demand with managed scaling. Consider cold starts, execution limits, concurrency, and connection pressure on databases."
+          ]
+        },
+        {
+          "title": "Object storage",
+          "paragraphs": [
+            "Object storage keeps blobs with keys and metadata at large scale. It is not a normal filesystem; use lifecycle rules and private access by default."
+          ]
+        },
+        {
+          "title": "Managed databases",
+          "paragraphs": [
+            "Managed databases handle provisioning, backups, and failover to a configured degree. Schema design, queries, and restore testing remain yours."
+          ]
+        },
+        {
+          "title": "Load balancers",
+          "paragraphs": [
+            "Load balancers distribute traffic across healthy targets at the transport or HTTP layer. Configure health checks, timeouts, and connection draining."
+          ]
+        },
+        {
+          "title": "Virtual private clouds",
+          "paragraphs": [
+            "A virtual private cloud is an isolated virtual network with subnets, routes, and firewall rules. Keep data services private."
+          ]
+        },
+        {
+          "title": "IAM",
+          "paragraphs": [
+            "IAM controls which identities may perform which actions on resources. Grant least privilege and prefer temporary role credentials over static keys."
+          ]
+        },
+        {
+          "title": "Auto-scaling",
+          "paragraphs": [
+            "Auto-scaling adds or removes capacity from signals or schedules. Set bounds and account for startup time and downstream limits."
+          ]
+        },
+        {
+          "title": "AWS EC2",
+          "paragraphs": [
+            "EC2 provides virtual machines with chosen instance types and storage. Use images, instance roles, and groups across availability zones."
+          ]
+        },
+        {
+          "title": "AWS S3",
+          "paragraphs": [
+            "S3 is AWS object storage with buckets, versioning, and lifecycle policies. Block public access unless intended and use presigned URLs for temporary access."
+          ]
+        },
+        {
+          "title": "AWS RDS",
+          "paragraphs": [
+            "RDS runs managed relational engines. Multi-AZ improves availability, while read replicas scale reads and may lag."
+          ]
+        },
+        {
+          "title": "AWS Lambda",
+          "paragraphs": [
+            "Lambda runs functions in response to events. Invocations can be retried, so handlers should be idempotent, and execution time is limited."
+          ]
+        },
+        {
+          "title": "AWS ECS and EKS",
+          "paragraphs": [
+            "ECS is AWS's own container orchestrator and EKS is managed Kubernetes. Both can use Fargate for serverless compute."
+          ]
+        },
+        {
+          "title": "Google Cloud Run",
+          "paragraphs": [
+            "Cloud Run runs containers as services or jobs and scales with demand, including to zero. Keep instances stateless."
+          ]
+        },
+        {
+          "title": "Google App Engine",
+          "paragraphs": [
+            "App Engine is a platform for deploying applications with managed scaling. Standard and flexible environments differ in runtimes and control."
+          ]
+        },
+        {
+          "title": "Google Cloud Functions",
+          "paragraphs": [
+            "Cloud Functions, now Cloud Run functions, runs event or HTTP triggered code. Make event handlers safe to repeat."
+          ]
+        },
+        {
+          "title": "Google Kubernetes Engine",
+          "paragraphs": [
+            "Google Kubernetes Engine is managed Kubernetes with Autopilot and Standard modes, differing in how much node management you keep."
+          ]
+        },
+        {
+          "title": "Google Cloud SQL",
+          "paragraphs": [
+            "Cloud SQL is managed MySQL, PostgreSQL, and SQL Server. Use private connectivity or its connectors and size connection pools to its limits."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

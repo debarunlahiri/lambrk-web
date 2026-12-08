@@ -1,0 +1,267 @@
+{
+  "slug": "roadmap-37-apache-kafka",
+  "title": "Apache Kafka",
+  "category": "Messaging and Event-Driven Architecture",
+  "description": "Consume Kafka events with a transactional inbox so redelivery does not repeat a database effect.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Log architecture and delivery",
+      "paragraphs": [
+        "A topic is partitioned into ordered logs hosted by brokers. Producers choose a partition, often by key; consumers track offsets and groups divide partition ownership. Ordering is per partition, not global. Replication maintains leaders and followers, and in-sync replica policy plus producer acknowledgments influence durability and availability. KRaft manages metadata through a controller quorum rather than the older ZooKeeper architecture.",
+        "Rebalancing changes assignment and can interrupt processing. Commit an offset before processing and you risk loss; commit after processing and a crash can replay the effect. Idempotent producers protect against certain producer retries, while Kafka transactions can coordinate Kafka reads/writes and offsets within supported boundaries. Neither automatically makes an external database update exactly once."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Schemas, operations, and recovery",
+      "paragraphs": [
+        "Schema Registry and Avro establish schema contracts and compatibility policies; Kafka Connect integrates external sources/sinks, and Kafka Streams builds partitioned stream-processing topologies. Monitor consumer lag, processing latency, partition skew, rebalances, and error rates. More partitions change parallelism and ordering keys rather than guaranteeing higher throughput.",
+        "Add spring-kafka and spring-boot-starter-jdbc plus the PostgreSQL driver. The listener receives an event ID in the record key and a positive integer quantity in the value. It stores the ID and applies the effect in one database transaction. Malformed messages need a bounded retry and dead-letter-topic policy configured on the container rather than an infinite retry loop."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "StockEventConsumer",
+          "description": "Consume Kafka events with a transactional inbox so redelivery does not repeat a database effect.",
+          "files": [
+            {
+              "filename": "StockEventConsumer.java",
+              "language": "java",
+              "value": "package training;\nimport org.springframework.kafka.annotation.KafkaListener;\nimport org.springframework.jdbc.core.JdbcTemplate;\nimport org.springframework.stereotype.Component;\nimport org.springframework.transaction.annotation.Transactional;\nimport org.apache.kafka.clients.consumer.ConsumerRecord;\n\n@Component\npublic class StockEventConsumer {\n    private final JdbcTemplate jdbc;\n    public StockEventConsumer(JdbcTemplate jdbc) { this.jdbc = jdbc; }\n    @Transactional\n    @KafkaListener(topics = \"stock-received\", groupId = \"inventory\")\n    public void receive(ConsumerRecord<String, String> record) {\n        String eventId = record.key();\n        if (eventId == null || eventId.isBlank()) throw new IllegalArgumentException(\"Event ID required\");\n        int quantity = Integer.parseInt(record.value());\n        if (quantity < 1) throw new IllegalArgumentException(\"Positive quantity required\");\n        int inserted = jdbc.update(\n            \"insert into consumed_event(event_id) values (?) on conflict do nothing\", eventId);\n        if (inserted == 0) return;\n        int changed = jdbc.update(\"update stock set available = available + ? where sku = 'BOOK'\", quantity);\n        if (changed != 1) throw new IllegalStateException(\"Missing stock row\");\n    }\n}\n"
+            },
+            {
+              "filename": "V3__inbox.sql",
+              "language": "sql",
+              "value": "CREATE TABLE consumed_event (\n    event_id text PRIMARY KEY,\n    consumed_at timestamptz NOT NULL DEFAULT now()\n);\n"
+            },
+            {
+              "filename": "application.yml",
+              "language": "yaml",
+              "value": "spring:\n  kafka:\n    bootstrap-servers: ${KAFKA_BROKERS}\n    consumer:\n      enable-auto-commit: false\n      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer\n      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer\n      auto-offset-reset: earliest\n    listener:\n      ack-mode: record\n"
+            }
+          ],
+          "result": "A new event increments BOOK stock once. Replaying its key returns without another update, provided inbox and stock share the same database transaction.",
+          "discussion": [
+            "The database unique key arbitrates duplicate delivery across consumer instances. If the stock update fails, the event insert rolls back too, allowing a later retry.",
+            "The database commit may succeed before the Kafka offset commit. That crash window causes replay, which the inbox handles. Retain event identities for at least the supported replay horizon."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not describe Kafka exactly-once processing as a universal guarantee for payments, emails, or databases.",
+        "A poison message needs explicit quarantine and alerting; lag alone does not identify its cause."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "A listener commits its database update and crashes before committing its offset. What happens next?",
+        "Kafka can redeliver the record. The inbox insert finds the existing event identity and prevents repeating the business effect."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Kafka architecture",
+          "paragraphs": [
+            "Kafka is a distributed, partitioned, replicated log. Producers append records, brokers store them, and consumers read at their own pace within the retention policy."
+          ]
+        },
+        {
+          "title": "Broker",
+          "paragraphs": [
+            "A broker is a Kafka server holding partition replicas and serving clients. A cluster spreads leadership across brokers for capacity and availability."
+          ]
+        },
+        {
+          "title": "Topic",
+          "paragraphs": [
+            "A topic is a named stream of records divided into partitions. Set retention or compaction according to whether consumers need history or latest value per key."
+          ]
+        },
+        {
+          "title": "Partition",
+          "paragraphs": [
+            "A partition is an ordered append-only log and the unit of parallelism. Ordering is guaranteed within a partition only, so choose keys accordingly."
+          ]
+        },
+        {
+          "title": "Offset",
+          "paragraphs": [
+            "An offset is a record's position within a partition. It is meaningful only with its topic and partition, and compaction can leave gaps."
+          ]
+        },
+        {
+          "title": "Producer",
+          "paragraphs": [
+            "A producer serializes and sends records, choosing a partition by key or partitioner. Tune batching and handle send failures reported asynchronously."
+          ]
+        },
+        {
+          "title": "Consumer",
+          "paragraphs": [
+            "A consumer polls records and tracks its position. It must keep polling within the allowed interval or it is considered failed."
+          ]
+        },
+        {
+          "title": "Consumer groups",
+          "paragraphs": [
+            "A consumer group shares partitions among members so each partition is read by one member at a time. Separate groups each receive the full stream."
+          ]
+        },
+        {
+          "title": "Partition assignment",
+          "paragraphs": [
+            "Partition assignment decides which member reads what. Cooperative strategies move fewer partitions during changes; members beyond the partition count stay idle."
+          ]
+        },
+        {
+          "title": "Replication factor",
+          "paragraphs": [
+            "Replication factor is the number of copies of each partition. Three is common in production and tolerates failures according to acknowledgment and replica settings."
+          ]
+        },
+        {
+          "title": "Leader and follower replicas",
+          "paragraphs": [
+            "Each partition has a leader that handles writes and followers that replicate it. A follower can take over if the leader fails."
+          ]
+        },
+        {
+          "title": "In-sync replicas",
+          "paragraphs": [
+            "In-sync replicas are those sufficiently caught up with the leader. With acks=all, min.insync.replicas sets how many must be present for a write to succeed."
+          ]
+        },
+        {
+          "title": "KRaft architecture",
+          "paragraphs": [
+            "KRaft manages cluster metadata with a Raft quorum of controllers inside Kafka. Kafka 4.0 removed ZooKeeper support."
+          ]
+        },
+        {
+          "title": "Consumer rebalancing",
+          "paragraphs": [
+            "Rebalancing redistributes partitions when members or partitions change. Commit progress when partitions are revoked and keep processing time bounded to avoid repeated rebalances."
+          ]
+        },
+        {
+          "title": "Offset management",
+          "paragraphs": [
+            "Offset management records where a group resumes. Commit after processing for at-least-once behavior, and set a deliberate reset policy for groups without offsets."
+          ]
+        },
+        {
+          "title": "Producer acknowledgments",
+          "paragraphs": [
+            "Producer acks controls confirmation: 0 waits for none, 1 for the leader, and all for the in-sync set. Stronger settings trade latency for durability."
+          ]
+        },
+        {
+          "title": "At-most-once delivery",
+          "paragraphs": [
+            "At-most-once records progress before processing, so a crash can lose work but not repeat it. Use only where loss is acceptable."
+          ]
+        },
+        {
+          "title": "At-least-once delivery",
+          "paragraphs": [
+            "At-least-once processes before committing, so a crash causes redelivery. Make effects idempotent."
+          ]
+        },
+        {
+          "title": "Exactly-once semantics",
+          "paragraphs": [
+            "Exactly-once semantics combine idempotent producers and transactions for Kafka read-process-write flows. External databases and APIs need their own deduplication."
+          ]
+        },
+        {
+          "title": "Idempotent producers",
+          "paragraphs": [
+            "An idempotent producer attaches sequence information so retries do not append duplicates within a producer session. It does not deduplicate repeated application-level sends."
+          ]
+        },
+        {
+          "title": "Kafka transactions",
+          "paragraphs": [
+            "Kafka transactions atomically write to several partitions and commit consumer offsets. Downstream readers use read_committed to skip aborted data."
+          ]
+        },
+        {
+          "title": "Kafka Streams",
+          "paragraphs": [
+            "Kafka Streams is a Java library for stateful stream processing with joins and windows. State stores are backed by changelog topics for recovery."
+          ]
+        },
+        {
+          "title": "Kafka Connect",
+          "paragraphs": [
+            "Kafka Connect runs source and sink connectors between Kafka and other systems. Monitor tasks and configure error handling and converters."
+          ]
+        },
+        {
+          "title": "Dead Letter Topics",
+          "paragraphs": [
+            "A dead letter topic holds records that could not be processed after retries. Keep failure context, alert on it, and define a replay process."
+          ]
+        },
+        {
+          "title": "Schema Registry",
+          "paragraphs": [
+            "A Schema Registry stores versioned schemas and checks compatibility. It is a separate component, for example from Confluent, not part of Apache Kafka."
+          ]
+        },
+        {
+          "title": "Avro serialization",
+          "paragraphs": [
+            "Avro is a compact schema-based binary format. Readers resolve differences against writer schemas, so add fields with defaults to stay compatible."
+          ]
+        },
+        {
+          "title": "Consumer lag",
+          "paragraphs": [
+            "Consumer lag is the distance between the latest offset and the group's committed offset. Watch its trend and age, not just a momentary count."
+          ]
+        },
+        {
+          "title": "Kafka performance tuning",
+          "paragraphs": [
+            "Tuning balances throughput, latency, and durability through batching, linger, compression, fetch sizes, and partition count. Measure before and after each change."
+          ]
+        },
+        {
+          "title": "Spring Kafka integration",
+          "paragraphs": [
+            "Spring Kafka provides KafkaTemplate, @KafkaListener, error handlers, and retry topics. Configure acknowledgment mode and concurrency to match partitions and processing guarantees."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

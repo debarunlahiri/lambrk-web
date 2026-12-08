@@ -1,0 +1,203 @@
+{
+  "slug": "roadmap-28-spring-security-internals",
+  "title": "Spring Security Internals",
+  "category": "Spring Security",
+  "description": "Trace Spring Security’s filter and provider chain and enforce ownership with method-level authorization.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "From servlet filter to authentication",
+      "paragraphs": [
+        "DelegatingFilterProxy bridges servlet infrastructure to a Spring-managed filter; FilterChainProxy selects a SecurityFilterChain. Authentication filters construct authentication requests, AuthenticationManager coordinates authentication, and ProviderManager delegates to compatible AuthenticationProviders. UserDetailsService loads account data for relevant username/password flows; PasswordEncoder verifies the encoded password.",
+        "SecurityContext contains authentication, and SecurityContextHolder associates it with execution context under the configured strategy. GrantedAuthority values drive role or permission checks. Custom filters must be placed deliberately and must not trust unsigned identity headers. An AuthenticationEntryPoint starts or explains authentication; AccessDeniedHandler handles an authenticated principal lacking access."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Authorization where the invariant lives",
+      "paragraphs": [
+        "@EnableMethodSecurity enables interception for annotations such as @PreAuthorize and @PostAuthorize. Pre-authorization avoids executing an operation before a decision; post-authorization can inspect a result but is inappropriate as the only protection for a side effect that has already occurred. hasRole adds the conventional ROLE_ prefix, whereas hasAuthority checks an exact authority.",
+        "The example makes ownership an application-level rule, not merely a hidden button. It uses a concurrent map only as training storage and requires the security starter and a configured authentication mechanism, such as the browser configuration in the previous chapter."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "SecuredDocuments",
+          "description": "Trace Spring Security’s filter and provider chain and enforce ownership with method-level authorization.",
+          "files": [
+            {
+              "filename": "SecuredDocuments.java",
+              "language": "java",
+              "value": "package training;\nimport java.security.Principal;\nimport java.util.Map;\nimport java.util.concurrent.ConcurrentHashMap;\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.security.access.prepost.PreAuthorize;\nimport org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.bind.annotation.*;\n\n@Configuration\n@EnableMethodSecurity\nclass MethodSecurityConfig {}\n\n@Service\nclass DocumentService {\n    record Document(String id, String owner, String body) {}\n    private final Map<String, Document> documents = new ConcurrentHashMap<>();\n    public DocumentService() {\n        documents.put(\"guide\", new Document(\"guide\", \"learner\", \"Private notes\"));\n    }\n    @PreAuthorize(\"isAuthenticated() and #owner == authentication.name\")\n    public Document findForOwner(String id, String owner) {\n        Document document = documents.get(id);\n        if (document == null || !document.owner().equals(owner)) {\n            throw new org.springframework.web.server.ResponseStatusException(\n                org.springframework.http.HttpStatus.NOT_FOUND);\n        }\n        return document;\n    }\n}\n@RestController\n@RequestMapping(\"/api/documents\")\nclass DocumentController {\n    private final DocumentService service;\n    DocumentController(DocumentService service) { this.service = service; }\n    @GetMapping(\"/{id}\")\n    DocumentService.Document find(@PathVariable String id, Principal principal) {\n        return service.findForOwner(id, principal.getName());\n    }\n}\n"
+            }
+          ],
+          "result": "The authenticated learner can read the seeded guide. Another authenticated account cannot obtain it, even by guessing its ID.",
+          "discussion": [
+            "The method-level rule checks the caller-supplied ownership context against the authenticated principal; the service also checks ownership of the actual stored document.",
+            "Compile with parameter metadata, as the Boot Maven parent configures, for named method parameters used in expressions. Prefer explicit authorization services when expressions become complex."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "URL security alone cannot enforce every object-level authorization rule.",
+        "Do not assume SecurityContext automatically propagates to an arbitrary executor."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Why is hiding the Edit button insufficient access control?",
+        "A client can call the endpoint directly. Enforce permission and resource ownership on the server for every relevant operation."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "SecurityFilterChain",
+          "paragraphs": [
+            "SecurityFilterChain pairs a request matcher with an ordered list of security filters. Declare it as a bean through HttpSecurity; when several chains exist, only the first match applies, so order narrow matchers first."
+          ]
+        },
+        {
+          "title": "DelegatingFilterProxy",
+          "paragraphs": [
+            "DelegatingFilterProxy is a servlet filter registered with the container that forwards to a Spring bean. It bridges the servlet lifecycle and the application context so security filters can use dependency injection."
+          ]
+        },
+        {
+          "title": "FilterChainProxy",
+          "paragraphs": [
+            "FilterChainProxy is the bean behind that delegate. It selects the matching SecurityFilterChain, runs its filters, applies the HTTP firewall, and clears the security context afterwards."
+          ]
+        },
+        {
+          "title": "SecurityContext",
+          "paragraphs": [
+            "SecurityContext holds the current Authentication. Between requests a SecurityContextRepository may persist it, for example in the HTTP session, while stateless APIs rebuild it from each request."
+          ]
+        },
+        {
+          "title": "SecurityContextHolder",
+          "paragraphs": [
+            "SecurityContextHolder gives access to the context, by default through a thread local. Work moved to another thread does not see it automatically, so use delegating executors or pass the identity explicitly."
+          ]
+        },
+        {
+          "title": "AuthenticationManager",
+          "paragraphs": [
+            "AuthenticationManager accepts an unauthenticated Authentication and either returns an authenticated one or throws an AuthenticationException. It is the entry point used by login filters and custom endpoints."
+          ]
+        },
+        {
+          "title": "AuthenticationProvider",
+          "paragraphs": [
+            "AuthenticationProvider implements one way of authenticating and declares which token types it supports. DaoAuthenticationProvider checks usernames and passwords, while other providers handle JWT or directory logins."
+          ]
+        },
+        {
+          "title": "ProviderManager",
+          "paragraphs": [
+            "ProviderManager is the common AuthenticationManager implementation. It tries supporting providers in turn, can fall back to a parent manager, and erases credentials after successful authentication by default."
+          ]
+        },
+        {
+          "title": "UserDetails",
+          "paragraphs": [
+            "UserDetails describes a principal for username-based authentication: name, password hash, authorities, and account status. Adapt your domain user to it instead of exposing the entity throughout the application."
+          ]
+        },
+        {
+          "title": "UserDetailsService",
+          "paragraphs": [
+            "UserDetailsService loads a user by username. It only retrieves data; the provider verifies the password. Throw UsernameNotFoundException for unknown users and avoid messages that reveal which accounts exist."
+          ]
+        },
+        {
+          "title": "PasswordEncoder",
+          "paragraphs": [
+            "PasswordEncoder hashes new passwords and matches submitted ones. A delegating encoder stores an algorithm prefix with each hash, which allows existing users to be upgraded to a stronger algorithm over time."
+          ]
+        },
+        {
+          "title": "GrantedAuthority",
+          "paragraphs": [
+            "GrantedAuthority is a string-based permission held by an authentication. Roles are authorities with a conventional ROLE_ prefix, so hasRole(\"ADMIN\") checks for ROLE_ADMIN."
+          ]
+        },
+        {
+          "title": "Custom authentication filters",
+          "paragraphs": [
+            "Custom authentication filters extract a credential, delegate to an AuthenticationManager, and set the context on success. Usually extend OncePerRequestFilter, place it deliberately in the chain, and prefer built-in support where it exists."
+          ]
+        },
+        {
+          "title": "Method-level security",
+          "paragraphs": [
+            "Method-level security applies authorization at service boundaries and is enabled with @EnableMethodSecurity. It relies on proxies, so self-invocation and objects that are not Spring beans are not checked."
+          ]
+        },
+        {
+          "title": "@PreAuthorize",
+          "paragraphs": [
+            "@PreAuthorize evaluates an expression before the method runs and can use arguments and the authentication. Keep expressions short, and move complex ownership rules into a named bean that can be tested."
+          ]
+        },
+        {
+          "title": "@PostAuthorize",
+          "paragraphs": [
+            "@PostAuthorize checks after the method returns and can inspect returnObject. The method has already executed, so use it for guarding reads rather than operations with side effects."
+          ]
+        },
+        {
+          "title": "Role-based access control",
+          "paragraphs": [
+            "Role-based access control grants permissions to roles and assigns roles to users. It is simple to audit but can multiply roles when decisions depend on tenant, ownership, or resource state."
+          ]
+        },
+        {
+          "title": "Permission-based access control",
+          "paragraphs": [
+            "Permission-based access control checks specific actions such as invoice:approve. It is finer grained than roles and can be combined with resource checks through a PermissionEvaluator or authorization manager."
+          ]
+        },
+        {
+          "title": "Custom AccessDeniedHandler",
+          "paragraphs": [
+            "A custom AccessDeniedHandler shapes the response when an authenticated caller lacks permission, typically 403. Return a consistent error body without describing internal rules."
+          ]
+        },
+        {
+          "title": "AuthenticationEntryPoint",
+          "paragraphs": [
+            "AuthenticationEntryPoint starts authentication when an unauthenticated caller reaches a protected resource, usually with 401 for APIs or a login redirect for browser applications."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

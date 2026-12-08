@@ -1,0 +1,185 @@
+{
+  "slug": "roadmap-17-spring-fundamentals",
+  "title": "Spring Fundamentals",
+  "category": "Spring Framework",
+  "description": "Wire a notification service with explicit constructor injection and inspect scope, lifecycle, and configuration choices.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "The container and dependency injection",
+      "paragraphs": [
+        "Inversion of control moves object assembly from business classes into an external composition mechanism. Spring stores BeanDefinitions describing creation, dependencies, scope, and lifecycle. BeanFactory provides fundamental bean operations; ApplicationContext adds environment, event, resource, and application integration features. The container instantiates beans, resolves dependencies, and applies lifecycle and extension hooks.",
+        "Constructor injection makes required dependencies explicit and allows ordinary construction in focused tests. Setter injection can model optional or reconfigurable dependencies. Field injection hides requirements and complicates standalone construction. A constructor cycle usually indicates an unclear ownership boundary; allowing circular references does not repair the design."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Configuration and lifetime",
+      "paragraphs": [
+        "Java configuration uses @Configuration and @Bean, scanning discovers stereotype-annotated classes, and XML defines equivalent container metadata in a separate format. Singleton means one instance per bean definition per container, not one object across the entire JVM or deployment. Prototype creates instances on request; request and session scopes require web-aware context support.",
+        "Initialization callbacks happen after dependency injection; destruction callbacks apply to container-managed lifecycle and depend on scope. A singleton holding a prototype directly does not receive a new prototype for every invocation. Use a provider or a redesigned boundary when shorter-lived dependencies must be obtained dynamically."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "ContainerDemo",
+          "description": "Wire a notification service with explicit constructor injection and inspect scope, lifecycle, and configuration choices.",
+          "files": [
+            {
+              "filename": "ContainerDemo.java",
+              "language": "java",
+              "value": "package training;\n\nimport java.util.ArrayList;\nimport java.util.List;\nimport org.springframework.context.annotation.AnnotationConfigApplicationContext;\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\n\npublic class ContainerDemo {\n    interface Mailer { void send(String address, String body); }\n    static final class RecordingMailer implements Mailer, AutoCloseable {\n        private final List<String> messages = new ArrayList<>();\n        public void send(String address, String body) { messages.add(address + \":\" + body); }\n        List<String> messages() { return List.copyOf(messages); }\n        public void close() { System.out.println(\"Mailer closed\"); }\n    }\n    static final class WelcomeService {\n        private final Mailer mailer;\n        WelcomeService(Mailer mailer) { this.mailer = mailer; }\n        void welcome(String email) { mailer.send(email, \"Welcome\"); }\n    }\n    @Configuration(proxyBeanMethods = false)\n    static class Config {\n        @Bean RecordingMailer mailer() { return new RecordingMailer(); }\n        @Bean WelcomeService welcomeService(Mailer mailer) {\n            return new WelcomeService(mailer);\n        }\n    }\n    public static void main(String[] args) {\n        try (var context = new AnnotationConfigApplicationContext(Config.class)) {\n            context.getBean(WelcomeService.class).welcome(\"mira@example.com\");\n            System.out.println(context.getBean(RecordingMailer.class).messages());\n            System.out.println(context.getBean(Mailer.class) == context.getBean(Mailer.class));\n        }\n    }\n}\n"
+            }
+          ],
+          "result": "The context assembles the service, records one welcome message, returns the same singleton twice, and closes the mailer when the context closes.",
+          "discussion": [
+            "The @Bean method parameters express dependencies. With proxyBeanMethods=false, calling another configuration method directly would be an ordinary Java call, so dependencies are passed as parameters.",
+            "Use spring-context through the Boot scaffold or an explicitly managed Spring Framework dependency. This example starts a non-web container only if the reader chooses to execute it."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "A singleton bean with mutable fields must still be designed for concurrent access.",
+        "Do not use field injection to hide a constructor cycle."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Why does a prototype dependency injected into a singleton appear to behave like a singleton?",
+        "Injection occurs while the singleton is assembled. A provider can request new prototype objects later, but resource cleanup remains the caller’s responsibility for prototype instances."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Spring Framework architecture",
+          "paragraphs": [
+            "Spring separates a core container from web, data, messaging, and integration modules. Infrastructure interprets metadata and wraps managed objects; annotations do not execute framework behavior on arbitrary new instances."
+          ]
+        },
+        {
+          "title": "Spring modules",
+          "paragraphs": [
+            "Modules provide focused capabilities such as context, beans, AOP, transactions, JDBC, and MVC. Starters assemble dependencies, but understanding the underlying module boundary helps diagnose missing classes and unexpected behavior."
+          ]
+        },
+        {
+          "title": "Inversion of Control (IoC)",
+          "paragraphs": [
+            "IoC means an external mechanism controls assembly/lifecycle rather than each class constructing its collaborators. The benefit is replaceable policy boundaries, not merely moving new statements into another file."
+          ]
+        },
+        {
+          "title": "Dependency Injection (DI)",
+          "paragraphs": [
+            "DI supplies an object's collaborators from outside it. Constructor, setter, and field injection differ in visibility of requirements, mutability, and ease of standalone construction."
+          ]
+        },
+        {
+          "title": "Constructor injection",
+          "paragraphs": [
+            "Constructor injection exposes required dependencies and supports final fields. A constructor that needs too many unrelated collaborators often signals an oversized responsibility or missing domain boundary."
+          ]
+        },
+        {
+          "title": "Setter injection",
+          "paragraphs": [
+            "Setter injection permits optional or reconfigurable collaborators. Define whether the object is valid before the setter runs and whether later changes are safe under concurrent use."
+          ]
+        },
+        {
+          "title": "Field injection",
+          "paragraphs": [
+            "Field injection sets members reflectively after construction. It hides requirements and makes ordinary object creation incomplete, so prefer constructor injection for required application dependencies."
+          ]
+        },
+        {
+          "title": "Tight coupling vs loose coupling",
+          "paragraphs": [
+            "Tight coupling depends on concrete representation or lifecycle details; loose coupling depends on a stable capability. An interface that exposes every implementation detail provides little actual decoupling."
+          ]
+        },
+        {
+          "title": "BeanFactory",
+          "paragraphs": [
+            "BeanFactory provides fundamental bean lookup, creation, scope, and dependency facilities. Application code normally receives collaborators rather than repeatedly locating them from the factory."
+          ]
+        },
+        {
+          "title": "ApplicationContext",
+          "paragraphs": [
+            "ApplicationContext adds events, resource/environment integration, and framework lifecycle behavior. Closing the context triggers appropriate destruction callbacks for managed singleton resources."
+          ]
+        },
+        {
+          "title": "Spring Bean",
+          "paragraphs": [
+            "A bean is an object created or registered under the container's management. A plain object with a stereotype annotation is not automatically managed unless discovery/registration includes it."
+          ]
+        },
+        {
+          "title": "Bean scopes",
+          "paragraphs": [
+            "Singleton is per definition/container; prototype creates on demand; web scopes bind to request/session contexts. Scope does not automatically make a bean thread-safe or control external resource lifetime."
+          ]
+        },
+        {
+          "title": "Bean lifecycle",
+          "paragraphs": [
+            "Definition processing, instantiation, dependency population, initialization, post-processing, and destruction form distinct stages. Some processors return proxies, so the final exposed object may differ from the raw instance."
+          ]
+        },
+        {
+          "title": "Circular dependencies",
+          "paragraphs": [
+            "A circular dependency is a dependency graph cycle. Constructor cycles cannot be solved by ordinary complete construction; redesign ownership instead of depending on early exposure of partially initialized beans."
+          ]
+        },
+        {
+          "title": "Component scanning",
+          "paragraphs": [
+            "Component scanning searches selected packages for eligible definitions. Keep its base narrow and intentional so unrelated examples, test configurations, and starter internals are not discovered accidentally."
+          ]
+        },
+        {
+          "title": "Java-based configuration",
+          "paragraphs": [
+            "@Configuration and @Bean express assembly in typed Java. With proxyBeanMethods=false, use injected method parameters instead of expecting direct cross-method calls to return managed singletons."
+          ]
+        },
+        {
+          "title": "XML-based configuration",
+          "paragraphs": [
+            "XML defines bean metadata outside Java and remains relevant in existing systems. It can express DI but does not remove the need for coherent scopes, lifecycle, and dependency direction."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

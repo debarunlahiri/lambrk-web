@@ -1,0 +1,215 @@
+{
+  "slug": "roadmap-16-design-patterns",
+  "title": "Design Patterns",
+  "category": "Software Design Principles",
+  "description": "Combine factory, strategy, decorator, command, and observer patterns in a notification pipeline, and compare the remaining GoF patterns.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/java.svg",
+  "imageAlt": "Java compilation and execution diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Creational and structural patterns",
+      "paragraphs": [
+        "Singleton controls instance access, but global mutable state complicates testing and concurrency. Factory chooses an implementation; abstract factory creates related families; builder constructs a complex value; prototype copies configured objects. Prefer constructors and records when no real construction variation exists.",
+        "Adapter translates an existing contract, bridge separates independent abstraction and implementation dimensions, composite treats a tree of parts uniformly, decorator adds behavior around the same contract, facade provides a simpler entry point, flyweight shares intrinsic state, and proxy controls access to another object. Decorator and proxy can look similar but communicate different intent."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Behavioral patterns and change axes",
+      "paragraphs": [
+        "Strategy supplies interchangeable algorithms; observer notifies dependents; template method fixes a skeleton with overridable steps; chain of responsibility passes requests through handlers; command packages a request; state changes behavior with lifecycle state. Iterator traverses without exposing representation, mediator centralizes collaboration, memento stores restorable state, and visitor adds operations across a stable element hierarchy.",
+        "Choose the pattern based on a concrete change axis. The pipeline below uses a factory to select a channel, a decorator to add observation, and a command to package delivery. The example does not pretend a synchronous observer is a durable event bus or that a retry decorator automatically makes delivery idempotent."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "NotificationPatternsDemo",
+          "description": "Combine factory, strategy, decorator, command, and observer patterns in a notification pipeline, and compare the remaining GoF patterns.",
+          "files": [
+            {
+              "filename": "NotificationPatternsDemo.java",
+              "language": "java",
+              "value": "import java.util.List;\nimport java.util.function.Consumer;\n\npublic class NotificationPatternsDemo {\n    record Message(String id, String recipient, String body) {}\n    interface Sender { void send(Message message); }\n    static final class EmailSender implements Sender {\n        public void send(Message message) { System.out.println(\"EMAIL \" + message.recipient()); }\n    }\n    static final class SmsSender implements Sender {\n        public void send(Message message) { System.out.println(\"SMS \" + message.recipient()); }\n    }\n    static Sender senderFor(String channel) {\n        return switch (channel) {\n            case \"email\" -> new EmailSender();\n            case \"sms\" -> new SmsSender();\n            default -> throw new IllegalArgumentException(\"Unknown channel\");\n        };\n    }\n    static final class ObservedSender implements Sender {\n        private final Sender delegate;\n        private final List<Consumer<Message>> listeners;\n        ObservedSender(Sender delegate, List<Consumer<Message>> listeners) {\n            this.delegate = delegate;\n            this.listeners = List.copyOf(listeners);\n        }\n        public void send(Message message) {\n            delegate.send(message);\n            for (Consumer<Message> listener : listeners) listener.accept(message);\n        }\n    }\n    record SendCommand(Sender sender, Message message) implements Runnable {\n        public void run() { sender.send(message); }\n    }\n    public static void main(String[] args) {\n        Sender sender = new ObservedSender(senderFor(\"email\"),\n            List.of(message -> System.out.println(\"Delivered \" + message.id())));\n        Runnable command = new SendCommand(sender,\n            new Message(\"message-1\", \"mira@example.com\", \"Your order shipped\"));\n        command.run();\n    }\n}\n"
+            }
+          ],
+          "result": "The selected email sender runs, followed by a delivery observer for message-1.",
+          "discussion": [
+            "Every wrapper implements the same Sender contract, so composition does not leak concrete channel types into the command.",
+            "If an observer throws after send succeeds, callers must not blindly retry the whole operation. Separate durable delivery state from noncritical analytics or protect the observer boundary."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "A pattern name is not evidence that a design is simpler.",
+        "Memento snapshots and prototype copies need an explicit deep-versus-shallow ownership policy."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "When would Strategy be clearer than State?",
+        "Use Strategy when the caller chooses an algorithm; use State when the object’s lifecycle determines legal behavior and transitions. The class structures may resemble each other while the ownership of change differs."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Singleton",
+          "paragraphs": [
+            "Singleton centralizes instance access, often through an enum or container scope. It does not automatically provide thread safety, and global mutable state complicates isolation and lifecycle control."
+          ]
+        },
+        {
+          "title": "Factory",
+          "paragraphs": [
+            "A factory chooses or constructs an implementation behind a contract. It keeps creation policy out of consumers without requiring a large hierarchy for simple cases."
+          ]
+        },
+        {
+          "title": "Abstract Factory",
+          "paragraphs": [
+            "Abstract Factory creates compatible families of related products. It helps when several implementations must vary together, such as platform-specific UI or integration families."
+          ]
+        },
+        {
+          "title": "Builder",
+          "paragraphs": [
+            "Builder separates incremental configuration from final construction. Validate at build time and avoid a builder when a small constructor or record already expresses the contract clearly."
+          ]
+        },
+        {
+          "title": "Prototype",
+          "paragraphs": [
+            "Prototype creates objects by copying configured examples. Define shallow/deep ownership and identifiers explicitly so copies do not accidentally share mutable internals or business identity."
+          ]
+        },
+        {
+          "title": "Adapter",
+          "paragraphs": [
+            "Adapter translates an existing interface into the contract a consumer expects. Keep translation and error mapping visible instead of pretending two incompatible semantics are identical."
+          ]
+        },
+        {
+          "title": "Bridge",
+          "paragraphs": [
+            "Bridge separates an abstraction dimension from its implementation dimension. It reduces combinatorial subclasses when two independent aspects vary, such as notification type and delivery channel."
+          ]
+        },
+        {
+          "title": "Composite",
+          "paragraphs": [
+            "Composite treats individual elements and nested groups through a common contract. Tree traversal needs cycle prevention or explicit graph semantics if arbitrary back-references are permitted."
+          ]
+        },
+        {
+          "title": "Decorator",
+          "paragraphs": [
+            "Decorator adds behavior while retaining the wrapped contract. Ordering matters: logging, retry, authorization, and caching wrappers can produce different semantics in different compositions."
+          ]
+        },
+        {
+          "title": "Facade",
+          "paragraphs": [
+            "Facade offers a simpler entry point to a subsystem. It should coordinate coherent operations without becoming a giant service that owns every business rule."
+          ]
+        },
+        {
+          "title": "Flyweight",
+          "paragraphs": [
+            "Flyweight shares immutable intrinsic state among many logical objects. Keep per-use extrinsic state separate and measure whether sharing reduces actual memory cost."
+          ]
+        },
+        {
+          "title": "Proxy",
+          "paragraphs": [
+            "Proxy controls access, location, lifecycle, or interception around another object. Equality, final methods, exception translation, and self-invocation can expose differences from the underlying object."
+          ]
+        },
+        {
+          "title": "Strategy",
+          "paragraphs": [
+            "Strategy supplies interchangeable algorithms through one contract. Select it based on a real policy variation and avoid branches that still inspect every implementation type."
+          ]
+        },
+        {
+          "title": "Observer",
+          "paragraphs": [
+            "Observer notifies dependents about changes. Specify synchronous versus asynchronous delivery, listener failures, unsubscribe behavior, and whether events are durable or best effort."
+          ]
+        },
+        {
+          "title": "Template Method",
+          "paragraphs": [
+            "Template Method fixes an algorithm skeleton with selected extension hooks. It creates inheritance coupling, so consider composition when steps need independent variation."
+          ]
+        },
+        {
+          "title": "Chain of Responsibility",
+          "paragraphs": [
+            "Chain of Responsibility passes a request through handlers that may process or forward it. Define termination and ordering so missing handlers cannot silently discard required work."
+          ]
+        },
+        {
+          "title": "Command",
+          "paragraphs": [
+            "Command packages an operation and its parameters as an object. Durable/retryable commands also require identity, serialization, authorization, and idempotency beyond implementing Runnable."
+          ]
+        },
+        {
+          "title": "State",
+          "paragraphs": [
+            "State delegates behavior according to a lifecycle state. Keep transitions explicit and reject illegal operations; it differs from Strategy mainly in who owns behavior changes."
+          ]
+        },
+        {
+          "title": "Iterator",
+          "paragraphs": [
+            "Iterator traverses elements without exposing representation. Its mutation and concurrency guarantees belong to the collection contract, not to the pattern name alone."
+          ]
+        },
+        {
+          "title": "Mediator",
+          "paragraphs": [
+            "Mediator centralizes interactions among collaborators to reduce peer coupling. It can become overly complex if every domain decision is moved into one omniscient coordinator."
+          ]
+        },
+        {
+          "title": "Memento",
+          "paragraphs": [
+            "Memento captures state for restoration without exposing internals. Snapshots must include all relevant state and account for mutable references, size, retention, and irreversible external effects."
+          ]
+        },
+        {
+          "title": "Visitor",
+          "paragraphs": [
+            "Visitor adds operations across a stable element hierarchy using double dispatch. New element types require visitor changes, so evaluate whether elements or operations vary more often."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Java 21 API reference",
+      "href": "https://docs.oracle.com/en/java/javase/21/docs/api/index.html"
+    }
+  ]
+}

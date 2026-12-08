@@ -1,0 +1,227 @@
+{
+  "slug": "roadmap-11-jvm-internals",
+  "title": "JVM Internals",
+  "category": "Core Java",
+  "description": "Inspect class loading and runtime memory through a diagnostic program instead of memorizing heap-versus-stack slogans.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/java.svg",
+  "imageAlt": "Java compilation and execution diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Loading and execution",
+      "paragraphs": [
+        "Class loading locates a binary definition; linking verifies it, prepares static storage, and resolves symbolic references as needed; initialization executes class initialization code. Bootstrap, platform, and application loaders divide responsibility. Parent delegation reduces accidental redefinition of platform classes, although plugin frameworks and application servers can use specialized delegation strategies. Class identity includes both binary name and defining loader.",
+        "The execution engine may interpret bytecode and compile hot paths through tiered JIT compilation. Inlining removes call overhead and enables further optimization; escape analysis may eliminate allocations or locks when observable behavior permits. C1 and C2 name HotSpot compilers, not requirements of every JVM. JNI crosses into native code, where memory ownership and crash behavior differ from managed Java."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Memory and references",
+      "paragraphs": [
+        "Heap contains managed objects, stacks contain per-thread frames and execution state, and metaspace holds class metadata outside the ordinary Java heap. Each thread has a program counter; native method execution may use native stacks. The exact layout and allocation strategy are implementation details, so do not infer retained size from source declarations alone.",
+        "Strong references retain reachable objects. Weak references do not prevent collection; soft references offer policy-dependent retention and are unreliable as a cache capacity policy. Phantom references and reference queues support post-mortem cleanup coordination, not access to a collected object. Large numbers of class loaders can retain metadata even when ordinary heap data seems modest."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "RuntimeInspectionDemo",
+          "description": "Inspect class loading and runtime memory through a diagnostic program instead of memorizing heap-versus-stack slogans.",
+          "files": [
+            {
+              "filename": "RuntimeInspectionDemo.java",
+              "language": "java",
+              "value": "import java.lang.management.ClassLoadingMXBean;\nimport java.lang.management.ManagementFactory;\nimport java.lang.management.MemoryMXBean;\nimport java.lang.management.MemoryUsage;\nimport java.lang.ref.ReferenceQueue;\nimport java.lang.ref.WeakReference;\nimport java.util.ArrayList;\nimport java.util.List;\n\npublic class RuntimeInspectionDemo {\n    static final class Payload {\n        private final byte[] bytes = new byte[4096];\n        int size() { return bytes.length; }\n    }\n    static void printMemory(String label) {\n        MemoryMXBean memory = ManagementFactory.getMemoryMXBean();\n        MemoryUsage heap = memory.getHeapMemoryUsage();\n        MemoryUsage nonHeap = memory.getNonHeapMemoryUsage();\n        System.out.printf(\"%s: heap=%d, nonHeap=%d%n\", label, heap.getUsed(), nonHeap.getUsed());\n    }\n    public static void main(String[] args) {\n        ClassLoadingMXBean classes = ManagementFactory.getClassLoadingMXBean();\n        System.out.println(\"String loader: \" + String.class.getClassLoader());\n        System.out.println(\"Application loader: \" + RuntimeInspectionDemo.class.getClassLoader());\n        System.out.println(\"Loaded classes: \" + classes.getLoadedClassCount());\n        printMemory(\"Before allocation\");\n        List<Payload> retained = new ArrayList<>();\n        for (int index = 0; index < 1000; index++) retained.add(new Payload());\n        ReferenceQueue<Payload> queue = new ReferenceQueue<>();\n        Payload temporary = new Payload();\n        WeakReference<Payload> weak = new WeakReference<>(temporary, queue);\n        System.out.println(\"Live weak value: \" + weak.get().size());\n        temporary = null;\n        printMemory(\"After allocation\");\n        System.out.println(\"Retained payloads: \" + retained.size());\n        System.out.println(\"Queued for cleanup: \" + (queue.poll() != null));\n        java.lang.ref.Reference.reachabilityFence(retained);\n    }\n}\n"
+            }
+          ],
+          "result": "The program reports loader identity and measured memory usage. Weak-reference collection and exact byte counts are deliberately nondeterministic.",
+          "discussion": [
+            "The platform String class is commonly bootstrap-loaded, represented by a null loader from this API. The application class has a loader supplied by the launch environment.",
+            "The retained list keeps payloads strongly reachable through the diagnostic point. Setting the temporary variable to null makes collection possible, not immediate or guaranteed."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not equate heap-used snapshots with a precise allocation benchmark.",
+        "A class-loader leak can retain both classes and their static object graphs."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Two plugins load the same class name. Can values always be cast between them?",
+        "No. Defining loader is part of class identity. Use a shared parent-loaded API at the plugin boundary and avoid leaking implementation classes."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "JVM architecture",
+          "paragraphs": [
+            "The JVM combines loading, runtime memory, execution, and managed-memory services. Distinguish specification guarantees from implementation choices made by a particular HotSpot release."
+          ]
+        },
+        {
+          "title": "ClassLoader subsystem",
+          "paragraphs": [
+            "Class loaders locate and define classes under namespaces that include the defining loader. The same binary name loaded twice can represent incompatible runtime types."
+          ]
+        },
+        {
+          "title": "Bootstrap ClassLoader",
+          "paragraphs": [
+            "The bootstrap loader defines foundational platform classes and is represented by null through some loader APIs. That null does not mean those classes are unloaded or missing."
+          ]
+        },
+        {
+          "title": "Platform ClassLoader",
+          "paragraphs": [
+            "The platform loader provides platform modules beyond the bootstrap set. Exact delegation and module placement are runtime details, not application package-selection mechanisms."
+          ]
+        },
+        {
+          "title": "Application ClassLoader",
+          "paragraphs": [
+            "The application loader normally finds application classes from the configured launch environment. Frameworks can add specialized loaders for plugins, isolation, or reloading."
+          ]
+        },
+        {
+          "title": "Parent delegation model",
+          "paragraphs": [
+            "Parent delegation asks a parent before defining a class locally in common loader designs. Specialized loaders can vary this; shared API placement prevents duplicate incompatible contracts."
+          ]
+        },
+        {
+          "title": "Class loading, linking and initialization",
+          "paragraphs": [
+            "Loading obtains bytes, linking verifies/prepares/resolves, and initialization executes class initialization logic. Initializer failures can leave later uses failing without rerunning normal construction."
+          ]
+        },
+        {
+          "title": "Runtime data areas",
+          "paragraphs": [
+            "Runtime areas include shared heap/method metadata and per-thread execution structures. Track heap, native, metadata, and thread allocations separately when diagnosing memory pressure."
+          ]
+        },
+        {
+          "title": "Heap memory",
+          "paragraphs": [
+            "The heap stores managed object graphs. Allocation rate and live-set size are different metrics; temporary allocation pressure can be high even without a retention leak."
+          ]
+        },
+        {
+          "title": "Stack memory",
+          "paragraphs": [
+            "A thread stack holds invocation frames and local execution state. Deep recursion or large frame needs can exhaust it independently of heap capacity."
+          ]
+        },
+        {
+          "title": "Metaspace",
+          "paragraphs": [
+            "Metaspace stores class metadata in native memory in HotSpot. Repeated class-loader retention can grow metadata usage even when ordinary business objects appear bounded."
+          ]
+        },
+        {
+          "title": "Program Counter Register",
+          "paragraphs": [
+            "Each thread maintains its current execution position for JVM instruction execution. The program-counter concept supports independent thread execution rather than a shared application variable."
+          ]
+        },
+        {
+          "title": "Native Method Stack",
+          "paragraphs": [
+            "Native-method execution may use native stack resources. JNI recursion, native frames, and thread counts can consume memory not explained by ordinary heap usage."
+          ]
+        },
+        {
+          "title": "Execution Engine",
+          "paragraphs": [
+            "The execution engine interprets or compiles bytecode and applies runtime optimizations. It must preserve required observable Java behavior despite reordering or eliminating work internally."
+          ]
+        },
+        {
+          "title": "Bytecode interpreter",
+          "paragraphs": [
+            "An interpreter executes bytecode without first translating every hot path into optimized native code. Startup behavior can differ from warmed-up execution significantly."
+          ]
+        },
+        {
+          "title": "JIT compiler",
+          "paragraphs": [
+            "JIT compilation transforms selected runtime code into native instructions using profiling information. Warmup, deoptimization, and code-cache behavior matter when interpreting benchmarks."
+          ]
+        },
+        {
+          "title": "C1 and C2 compilers",
+          "paragraphs": [
+            "C1 and C2 are HotSpot compiler tiers with different compilation-cost/optimization tradeoffs. Other JVM implementations can use different compilers and tiering strategies."
+          ]
+        },
+        {
+          "title": "Escape analysis",
+          "paragraphs": [
+            "Escape analysis determines whether object identity/state escapes a scope. It can enable scalar replacement or lock elimination, but source-level allocation does not guarantee optimization."
+          ]
+        },
+        {
+          "title": "Method inlining",
+          "paragraphs": [
+            "Inlining incorporates a callee's work into a compiled caller, enabling further optimization. Large or polymorphic call sites may behave differently; do not assume every tiny method is always inlined."
+          ]
+        },
+        {
+          "title": "Java Native Interface",
+          "paragraphs": [
+            "JNI crosses between Java and native code. Native memory ownership, blocking, crashes, and reference handling require policies beyond ordinary garbage collection."
+          ]
+        },
+        {
+          "title": "Strong references",
+          "paragraphs": [
+            "A strongly reachable object remains live through normal reference paths. Unwanted strong retention through caches/listeners is a common cause of application memory leaks."
+          ]
+        },
+        {
+          "title": "Weak references",
+          "paragraphs": [
+            "Weak references allow collection when no stronger path retains the referent. Code must handle get returning null and should not depend on a specific collection time."
+          ]
+        },
+        {
+          "title": "Soft references",
+          "paragraphs": [
+            "Soft references have collector-dependent retention behavior. They are not a predictable bounded-cache policy and should not replace explicit capacity and expiry design."
+          ]
+        },
+        {
+          "title": "Phantom references",
+          "paragraphs": [
+            "Phantom references work with reference queues for post-mortem coordination and do not expose the referent through get. Cleanup actions must not accidentally retain the object being tracked."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Java 21 API reference",
+      "href": "https://docs.oracle.com/en/java/javase/21/docs/api/index.html"
+    }
+  ]
+}

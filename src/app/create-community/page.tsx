@@ -214,7 +214,6 @@ export default function CreateCommunityPage() {
   }
 
   if (!isAuthenticated) {
-    router.replace("/login");
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <Loader2 size={32} className="animate-spin text-muted" />

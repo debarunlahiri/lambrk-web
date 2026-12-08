@@ -1,0 +1,191 @@
+{
+  "slug": "roadmap-30-caching",
+  "title": "Caching",
+  "category": "Advanced Spring Boot",
+  "description": "Cache catalog reads with explicit keys, bounded local storage, and invalidation after a price change.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Caching contracts and consistency",
+      "paragraphs": [
+        "Spring Cache abstracts lookup/update/eviction; it does not choose consistency or durability guarantees. @Cacheable can avoid a method call on a hit, @CachePut always executes and updates the cache, and @CacheEvict removes entries. @EnableCaching enables the proxy infrastructure, so self-invocation has the same interception caveat as other Spring advice.",
+        "Cache-aside loads on a miss, read-through places loading inside the cache integration, write-through updates the backing store through the cache path, and write-behind buffers persistence asynchronously. These strategies move latency and consistency risks rather than eliminating them. Caffeine is process-local; Redis can share data across instances but adds serialization, network, and operational concerns."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Expiration, invalidation, and overload",
+      "paragraphs": [
+        "A stampede occurs when many requests reload a missing/hot key; an avalanche is a broad wave of expiry or failure; penetration refers to repeated requests for absent data. Techniques include TTL jitter, bounded negative caching, request coalescing, and admission controls. Eviction policies trade recency/frequency and overhead. A distributed lock needs ownership and expiry semantics, and stale holders may require fencing tokens.",
+        "Add spring-boot-starter-cache and com.github.ben-manes.caffeine:caffeine. The local sync=true option coalesces supported local cache loads; it does not establish cluster-wide single execution. A production database write and cache invalidation require an explicit after-commit policy and acceptance of the chosen staleness window."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "CatalogCacheConfig",
+          "description": "Cache catalog reads with explicit keys, bounded local storage, and invalidation after a price change.",
+          "files": [
+            {
+              "filename": "CatalogCacheConfig.java",
+              "language": "java",
+              "value": "package training;\nimport java.time.Duration;\nimport java.util.Map;\nimport java.util.concurrent.ConcurrentHashMap;\nimport com.github.benmanes.caffeine.cache.Caffeine;\nimport org.springframework.cache.CacheManager;\nimport org.springframework.cache.annotation.*;\nimport org.springframework.cache.caffeine.CaffeineCacheManager;\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.stereotype.Service;\n\n@Configuration\n@EnableCaching\npublic class CatalogCacheConfig {\n    @Bean CacheManager cacheManager() {\n        CaffeineCacheManager manager = new CaffeineCacheManager(\"prices\");\n        manager.setCaffeine(Caffeine.newBuilder().maximumSize(1000)\n            .expireAfterWrite(Duration.ofSeconds(30)).recordStats());\n        return manager;\n    }\n    @Service public static class PriceStore {\n        private final Map<String, Long> prices = new ConcurrentHashMap<>();\n        public PriceStore() { prices.put(\"BOOK\", 49900L); }\n        long load(String sku) {\n            Long price = prices.get(sku);\n            if (price == null) throw new IllegalArgumentException(\"Unknown SKU\");\n            return price;\n        }\n        void save(String sku, long cents) { prices.put(sku, cents); }\n    }\n    @Service public static class Prices {\n        private final PriceStore store;\n        public Prices(PriceStore store) { this.store = store; }\n        @Cacheable(cacheNames = \"prices\", key = \"#sku\", sync = true)\n        public long find(String sku) { return store.load(sku); }\n        @CacheEvict(cacheNames = \"prices\", key = \"#sku\")\n        public void change(String sku, long cents) {\n            if (cents < 0) throw new IllegalArgumentException(\"Negative price\");\n            store.save(sku, cents);\n        }\n    }\n}\n"
+            }
+          ],
+          "result": "Calls through the managed Prices bean reuse cached values; a successful change evicts that SKU so the next read reloads it.",
+          "discussion": [
+            "Capacity and expiration are explicit rather than relying on an unbounded map. Keys represent the complete lookup identity; tenant or currency would need to be included if they change the result.",
+            "The in-memory store simplifies the example. A transactional database variant must avoid evicting before commit and define how multiple service instances observe updates."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not cache authorization decisions or tenant-sensitive data under incomplete keys.",
+        "A cache outage should not automatically multiply backend traffic without limits."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Can a 30-second TTL guarantee every price update is visible immediately?",
+        "No. TTL bounds one form of staleness under normal operation; immediate consistency requires a different read/write coordination contract."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Spring Cache abstraction",
+          "paragraphs": [
+            "The Spring Cache abstraction adds caching through annotations over a CacheManager. It standardizes access but not provider behavior such as expiry, size limits, or distribution."
+          ]
+        },
+        {
+          "title": "@EnableCaching",
+          "paragraphs": [
+            "@EnableCaching activates the interception that processes cache annotations. Like other proxy-based features, it does not apply to self-invocation."
+          ]
+        },
+        {
+          "title": "@Cacheable",
+          "paragraphs": [
+            "@Cacheable returns a stored value for a key or runs the method and stores the result. Include tenant and every input that changes the result in the key, and decide whether null is cached."
+          ]
+        },
+        {
+          "title": "@CachePut",
+          "paragraphs": [
+            "@CachePut always runs the method and writes the result to the cache. Use it to refresh an entry after an update, with the same key that readers use."
+          ]
+        },
+        {
+          "title": "@CacheEvict",
+          "paragraphs": [
+            "@CacheEvict removes one entry or a whole cache. It runs after successful completion by default; coordinate with transaction commit so readers cannot reload old data in between."
+          ]
+        },
+        {
+          "title": "Redis",
+          "paragraphs": [
+            "Redis is a networked data store often used as a shared cache. Set time-to-live values, serialization, memory limits, and timeouts, and decide how the application behaves when it is unavailable."
+          ]
+        },
+        {
+          "title": "Caffeine",
+          "paragraphs": [
+            "Caffeine is a high-performance in-process cache with size and time based eviction. It is very fast, but every application instance holds its own possibly different copy."
+          ]
+        },
+        {
+          "title": "Distributed caching",
+          "paragraphs": [
+            "Distributed caching shares or spreads entries across nodes. It reduces duplicate loading but adds network latency, partial failure, and serialization compatibility during deployments."
+          ]
+        },
+        {
+          "title": "Cache-aside pattern",
+          "paragraphs": [
+            "Cache-aside has the application read the cache, load from the source on a miss, and populate it. Writes update the source and then evict, with expiry limiting any remaining staleness."
+          ]
+        },
+        {
+          "title": "Read-through cache",
+          "paragraphs": [
+            "A read-through cache loads missing values itself through a configured loader. Callers see one interface, while the loader defines error handling and concurrency."
+          ]
+        },
+        {
+          "title": "Write-through cache",
+          "paragraphs": [
+            "Write-through updates the cache and the backing store as part of one write path. Reads stay fresh at the cost of write latency, and a partial failure still needs handling."
+          ]
+        },
+        {
+          "title": "Write-behind cache",
+          "paragraphs": [
+            "Write-behind accepts the write in the cache and persists it later. It smooths bursts but can lose or reorder data unless the pending writes are durable and idempotent."
+          ]
+        },
+        {
+          "title": "Cache invalidation",
+          "paragraphs": [
+            "Cache invalidation removes or replaces entries when source data changes. Combine explicit eviction or events with a time-to-live so a missed message does not leave data stale forever."
+          ]
+        },
+        {
+          "title": "Cache penetration",
+          "paragraphs": [
+            "Cache penetration is repeated lookup of keys that exist nowhere, so each request reaches the database. Validate input, cache short-lived negative results, or screen keys with a Bloom filter."
+          ]
+        },
+        {
+          "title": "Cache avalanche",
+          "paragraphs": [
+            "A cache avalanche happens when many entries expire or the cache fails at once. Add jitter to lifetimes, warm important keys, and limit load on the source."
+          ]
+        },
+        {
+          "title": "Cache stampede",
+          "paragraphs": [
+            "A cache stampede is many callers rebuilding the same expired key together. Use per-key loading coordination, such as synchronized caching, or refresh before expiry."
+          ]
+        },
+        {
+          "title": "Cache eviction policies",
+          "paragraphs": [
+            "Eviction policies such as LRU, LFU, and Caffeine's Window TinyLFU choose what to remove under pressure. Eviction manages capacity, while expiry manages freshness."
+          ]
+        },
+        {
+          "title": "Distributed locking",
+          "paragraphs": [
+            "Distributed locking coordinates instances through a shared service. Locks need expiry and ownership checks, and a paused holder can outlive its lease, so protect critical writes with fencing tokens or database constraints."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

@@ -1,0 +1,214 @@
+{
+  "slug": "roadmap-08-java-stream-api",
+  "title": "Java Stream API",
+  "category": "Core Java",
+  "description": "Create a sales report with grouping, downstream collectors, primitive streams, reduction, and a correct custom collector.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/java.svg",
+  "imageAlt": "Java compilation and execution diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Understand the pipeline",
+      "paragraphs": [
+        "Streams traverse data rather than storing it. Intermediate operations such as filter, map, flatMap, distinct, sorted, limit, and skip construct a lazy pipeline; terminal operations such as collect, reduce, findFirst, and matching operations trigger traversal. map transforms one item; flatMap flattens nested results. A stream is single-use, and short-circuiting may avoid visiting all elements.",
+        "groupingBy partitions by a classifier and accepts downstream collectors such as mapping or joining. partitioningBy produces boolean groups. Primitive streams reduce boxing and support sum or summaryStatistics. reduce requires an associative operation with a compatible identity; mutable accumulation belongs in collect rather than a shared mutable reduce identity."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Parallel work needs a cost model",
+      "paragraphs": [
+        "Parallel streams usually use the common ForkJoinPool. Splitting, merging, encounter-order constraints, and allocation can outweigh useful work; blocking I/O can interfere with unrelated tasks. findAny relaxes encounter-order requirements, whereas findFirst preserves the first item under the stream’s order. Custom collectors need independent mutable containers and a combiner that correctly merges partial results."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "SalesReportDemo",
+          "description": "Create a sales report with grouping, downstream collectors, primitive streams, reduction, and a correct custom collector.",
+          "files": [
+            {
+              "filename": "SalesReportDemo.java",
+              "language": "java",
+              "value": "import java.util.ArrayList;\nimport java.util.IntSummaryStatistics;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.stream.Collector;\nimport java.util.stream.Collectors;\n\npublic class SalesReportDemo {\n    record Line(String category, String sku, int quantity) {}\n    record Order(String id, List<Line> lines) {}\n    static Collector<Line, List<String>, List<String>> skuCollector() {\n        return Collector.of(\n            ArrayList::new,\n            (values, line) -> values.add(line.sku()),\n            (left, right) -> { left.addAll(right); return left; },\n            List::copyOf);\n    }\n    public static void main(String[] args) {\n        List<Order> orders = List.of(\n            new Order(\"A\", List.of(new Line(\"books\", \"JAVA\", 2), new Line(\"tools\", \"PEN\", 3))),\n            new Order(\"B\", List.of(new Line(\"books\", \"SPRING\", 1))));\n        List<Line> lines = orders.stream().flatMap(order -> order.lines().stream()).toList();\n        Map<String, Integer> quantities = lines.stream().collect(\n            Collectors.groupingBy(Line::category, Collectors.summingInt(Line::quantity)));\n        Map<Boolean, List<Line>> bulk = lines.stream().collect(\n            Collectors.partitioningBy(line -> line.quantity() > 1));\n        String names = lines.stream().map(Line::sku).distinct().sorted()\n            .collect(Collectors.joining(\", \"));\n        IntSummaryStatistics stats = lines.stream().mapToInt(Line::quantity).summaryStatistics();\n        int units = lines.stream().map(Line::quantity).reduce(0, Integer::sum);\n        List<String> skus = lines.parallelStream().collect(skuCollector());\n        System.out.println(quantities);\n        System.out.println(\"Bulk lines: \" + bulk.get(true).size());\n        System.out.println(names);\n        System.out.println(\"Units: \" + units + \", max line: \" + stats.getMax());\n        System.out.println(skus);\n        System.out.println(lines.stream().allMatch(line -> line.quantity() > 0));\n    }\n}\n"
+            }
+          ],
+          "result": "The category totals are books=3 and tools=3, two lines are bulk, and total units are 6. Map entry order is not guaranteed.",
+          "discussion": [
+            "Flattening order lines once produces a reusable list; the code creates a fresh stream for each independent report rather than reusing a consumed stream.",
+            "The custom collector creates a separate ArrayList per partial accumulation and merges lists. It deliberately declares neither CONCURRENT nor UNORDERED."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not mutate a shared HashMap from parallel forEach.",
+        "sorted buffers data; limit before sorting changes the meaning of top-N queries."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Why can a parallel reduce with a mutable ArrayList identity corrupt results?",
+        "The identity can be shared or combined in ways incompatible with mutation and identity laws. Use a collector with an independent supplier and a valid combiner."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Stream creation",
+          "paragraphs": [
+            "Create streams from collections, arrays, builders, ranges, generators, or I/O sources. Close resource-backed streams and never assume a stream is reusable after terminal consumption."
+          ]
+        },
+        {
+          "title": "Intermediate and terminal operations",
+          "paragraphs": [
+            "Intermediate operations build a pipeline; terminal operations trigger traversal and consume it. Some stages are stateless while sorting/distinct can buffer or retain substantial state."
+          ]
+        },
+        {
+          "title": "map()",
+          "paragraphs": [
+            "map transforms each element into one result. Use mapToInt and related primitive forms when numeric processing would otherwise introduce unnecessary boxing."
+          ]
+        },
+        {
+          "title": "flatMap()",
+          "paragraphs": [
+            "flatMap transforms each element into a stream and flattens those streams. It changes cardinality, which matters for aggregates, duplication, and expected ordering."
+          ]
+        },
+        {
+          "title": "filter()",
+          "paragraphs": [
+            "filter retains elements whose predicate succeeds. Avoid predicates that mutate shared state or depend on unspecified execution order, especially with parallel traversal."
+          ]
+        },
+        {
+          "title": "reduce()",
+          "paragraphs": [
+            "reduce combines values through associative logic with a compatible identity. A mutable shared accumulator violates common reduction assumptions; use collect for mutable result containers."
+          ]
+        },
+        {
+          "title": "collect()",
+          "paragraphs": [
+            "collect performs mutable accumulation through a supplier, accumulator, combiner, and optional finisher. Select standard collectors before implementing custom parallel combination logic."
+          ]
+        },
+        {
+          "title": "sorted()",
+          "paragraphs": [
+            "sorted orders the encountered data and generally requires buffering finite input. Sorting before limit selects global top values; limiting first chooses a different subset."
+          ]
+        },
+        {
+          "title": "distinct()",
+          "paragraphs": [
+            "distinct removes duplicates according to element equality. Its memory and ordered-parallel coordination cost can be significant for large inputs."
+          ]
+        },
+        {
+          "title": "limit() and skip()",
+          "paragraphs": [
+            "limit bounds the emitted count and skip discards a prefix. On ordered parallel streams, preserving prefix semantics can add coordination and reduce speedup."
+          ]
+        },
+        {
+          "title": "findFirst() and findAny()",
+          "paragraphs": [
+            "findFirst respects encounter order where one exists; findAny allows a suitable encountered result without that guarantee. Both can short-circuit traversal."
+          ]
+        },
+        {
+          "title": "anyMatch(), allMatch() and noneMatch()",
+          "paragraphs": [
+            "Matching terminals stop when their result is determined. On an empty stream, allMatch and noneMatch are true while anyMatch is false under logical identity rules."
+          ]
+        },
+        {
+          "title": "groupingBy()",
+          "paragraphs": [
+            "groupingBy classifies values into groups and supports downstream aggregation. It retains grouping state, so key cardinality and result size determine memory use."
+          ]
+        },
+        {
+          "title": "partitioningBy()",
+          "paragraphs": [
+            "partitioningBy splits by a predicate into true/false groups. A downstream collector can summarize each partition without retaining every original element."
+          ]
+        },
+        {
+          "title": "joining()",
+          "paragraphs": [
+            "joining concatenates character sequences with optional delimiters/prefix/suffix. Produce a bounded report rather than joining unbounded user data into one giant string."
+          ]
+        },
+        {
+          "title": "mapping()",
+          "paragraphs": [
+            "mapping transforms elements inside another collector, such as grouped names. It avoids requiring a separate full intermediate collection for the mapped values."
+          ]
+        },
+        {
+          "title": "Primitive streams",
+          "paragraphs": [
+            "IntStream, LongStream, and DoubleStream avoid wrapper-oriented pipelines for numeric operations. Their summaries and reductions still require attention to overflow or floating-point accuracy."
+          ]
+        },
+        {
+          "title": "Lazy evaluation",
+          "paragraphs": [
+            "Lazy stages generally do no element processing until a terminal operation requests results. Do not depend on side effects in stages that may be optimized or short-circuited away."
+          ]
+        },
+        {
+          "title": "Short-circuiting",
+          "paragraphs": [
+            "Short-circuiting can stop after enough evidence or output exists. An infinite source still requires a pipeline whose ordering and operations permit finite completion."
+          ]
+        },
+        {
+          "title": "Parallel streams",
+          "paragraphs": [
+            "Parallel streams split work and combine results, often using the common ForkJoinPool. CPU cost, splitting quality, blocking, and ordering constraints determine whether they help."
+          ]
+        },
+        {
+          "title": "Custom collectors",
+          "paragraphs": [
+            "A custom collector must create independent containers and combine partial results correctly. Characteristics such as CONCURRENT and IDENTITY_FINISH are promises that must match the implementation."
+          ]
+        },
+        {
+          "title": "Stream performance optimization",
+          "paragraphs": [
+            "Measure representative workloads before parallelizing. Remove unnecessary boxing and intermediate storage, use suitable data structures, and avoid shared mutation; readability remains part of maintainability cost."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Java 21 API reference",
+      "href": "https://docs.oracle.com/en/java/javase/21/docs/api/index.html"
+    }
+  ]
+}

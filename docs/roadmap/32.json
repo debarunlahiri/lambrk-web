@@ -1,0 +1,197 @@
+{
+  "slug": "roadmap-32-reactive-programming",
+  "title": "Reactive Programming",
+  "category": "Advanced Spring Boot",
+  "description": "Build a bounded reactive SSE endpoint and understand backpressure, schedulers, and the cost of blocking work.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Reactive contracts",
+      "paragraphs": [
+        "Reactive Streams separates Publisher, Subscriber, and Subscription with demand-driven flow control. Mono represents zero or one result and Flux zero to many. Reactor operators build a lazy pipeline executed on subscription. Backpressure can coordinate demand within compatible stages, but cannot force an arbitrary external producer or browser to stop producing unlimited data.",
+        "WebFlux is a non-blocking web stack. WebClient composes HTTP calls; R2DBC provides reactive database access, unlike ordinary JDBC. Reactive errors are terminal signals handled with operators such as onErrorResume, retryWhen, and timeout. Context propagates subscriber-scoped metadata rather than behaving exactly like ThreadLocal."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Choose the execution model intentionally",
+      "paragraphs": [
+        "Never block an event-loop thread with JDBC, sleep, or a blocking SDK. A boundedElastic boundary can isolate unavoidable blocking work, but a fully reactive chain usually benefits from compatible downstream drivers. Virtual threads simplify many blocking call graphs; reactive pipelines offer explicit composition and streaming. Both still need capacity limits, deadlines, and observability.",
+        "For this independent variant replace starter-web with spring-boot-starter-webflux. The stream is finite and bounded. Real SSE requires disconnect handling, reconnect semantics, and a durable event ID strategy if clients must resume; WebSocket provides a bidirectional protocol rather than a drop-in equivalent."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "ReactiveCatalogApplication",
+          "description": "Build a bounded reactive SSE endpoint and understand backpressure, schedulers, and the cost of blocking work.",
+          "files": [
+            {
+              "filename": "ReactiveCatalogApplication.java",
+              "language": "java",
+              "value": "package training;\nimport java.time.Duration;\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.http.MediaType;\nimport org.springframework.http.codec.ServerSentEvent;\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.RestController;\nimport reactor.core.publisher.Flux;\nimport reactor.core.publisher.Mono;\n\n@SpringBootApplication\npublic class ReactiveCatalogApplication {\n    public static void main(String[] args) { SpringApplication.run(ReactiveCatalogApplication.class, args); }\n    public record Price(String sku, long cents) {}\n    @RestController public static class Prices {\n        @GetMapping(\"/api/price\")\n        public Mono<Price> price() {\n            return Mono.defer(() -> Mono.just(new Price(\"BOOK\", 49900)))\n                .timeout(Duration.ofSeconds(1));\n        }\n        @GetMapping(value = \"/api/prices/events\", produces = MediaType.TEXT_EVENT_STREAM_VALUE)\n        public Flux<ServerSentEvent<Price>> events() {\n            return Flux.interval(Duration.ofMillis(250))\n                .onBackpressureLatest()\n                .take(8)\n                .map(index -> ServerSentEvent.<Price>builder()\n                    .id(Long.toString(index))\n                    .event(\"price\")\n                    .data(new Price(\"BOOK\", 49900 + index))\n                    .build());\n        }\n    }\n}\n"
+            }
+          ],
+          "result": "The JSON endpoint emits one price. The SSE endpoint emits up to eight price events and then completes; a slow subscriber may observe skipped intermediate ticks.",
+          "discussion": [
+            "onBackpressureLatest deliberately prefers recent state over every historical update. This is suitable for a replaceable price snapshot demonstration, not a ledger of payments.",
+            "The controller returns publishers without calling subscribe itself. The web framework owns subscription, response writing, and cancellation when the connection closes."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not use onBackpressureLatest where every event must be processed.",
+        "A reactive type wrapping blocking work does not make that work non-blocking."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Why does a WebFlux service slow down when a blocking repository is added?",
+        "Event-loop threads are occupied while waiting for the database, preventing unrelated requests from progressing. Use a compatible reactive driver or a bounded, deliberate blocking boundary."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Blocking vs non-blocking programming",
+          "paragraphs": [
+            "Blocking code holds a thread while waiting for I/O. Non-blocking code registers interest and continues, which uses few threads but requires that nothing on the event loop blocks."
+          ]
+        },
+        {
+          "title": "Reactive Streams",
+          "paragraphs": [
+            "Reactive Streams is a specification for asynchronous sequences with non-blocking backpressure, defined by Publisher, Subscriber, Subscription, and Processor."
+          ]
+        },
+        {
+          "title": "Project Reactor",
+          "paragraphs": [
+            "Project Reactor implements Reactive Streams and provides Mono and Flux with composition operators. It is the foundation of Spring WebFlux."
+          ]
+        },
+        {
+          "title": "Mono",
+          "paragraphs": [
+            "Mono emits at most one value and then completes, or fails. Nothing in a cold Mono runs until it is subscribed."
+          ]
+        },
+        {
+          "title": "Flux",
+          "paragraphs": [
+            "Flux emits zero to many values followed by completion or error. It may be unbounded, so avoid collecting it into memory without a limit."
+          ]
+        },
+        {
+          "title": "Publisher",
+          "paragraphs": [
+            "A Publisher produces signals for subscribers according to demand. Cold publishers start work per subscription, while hot publishers emit regardless of individual subscribers."
+          ]
+        },
+        {
+          "title": "Subscriber",
+          "paragraphs": [
+            "A Subscriber receives onSubscribe, any number of onNext, and at most one terminal onComplete or onError. Frameworks normally subscribe for request handling."
+          ]
+        },
+        {
+          "title": "Subscription",
+          "paragraphs": [
+            "A Subscription links publisher and subscriber and offers request and cancel. Cancellation should release resources and stop upstream work."
+          ]
+        },
+        {
+          "title": "Backpressure",
+          "paragraphs": [
+            "Backpressure lets a consumer limit how much a producer sends. Sources that cannot slow down need an explicit buffer, drop, or latest-value policy with bounds."
+          ]
+        },
+        {
+          "title": "Spring WebFlux",
+          "paragraphs": [
+            "Spring WebFlux is the reactive web stack, supporting annotated controllers and functional routes on servers such as Netty. Its benefit depends on non-blocking dependencies end to end."
+          ]
+        },
+        {
+          "title": "WebClient",
+          "paragraphs": [
+            "WebClient is a non-blocking HTTP client with a fluent API. Configure timeouts and connection limits, map error statuses, and always consume or release response bodies."
+          ]
+        },
+        {
+          "title": "Reactive error handling",
+          "paragraphs": [
+            "Reactive errors are signals that end a sequence. Use onErrorResume, onErrorMap, and retryWhen with backoff, and retry only operations that are safe to repeat."
+          ]
+        },
+        {
+          "title": "Reactive schedulers",
+          "paragraphs": [
+            "Schedulers choose where work runs: subscribeOn affects the source and publishOn affects later operators. Isolate unavoidable blocking calls on boundedElastic."
+          ]
+        },
+        {
+          "title": "Reactive context",
+          "paragraphs": [
+            "Reactor Context carries key-value data along a subscription instead of relying on thread locals. It is read upstream of where it is written in the chain."
+          ]
+        },
+        {
+          "title": "R2DBC",
+          "paragraphs": [
+            "R2DBC is a specification for non-blocking relational database access. It differs from JPA: there is no lazy loading or persistence context to rely on."
+          ]
+        },
+        {
+          "title": "Reactive database access",
+          "paragraphs": [
+            "Reactive database access streams results without blocking threads through a suitable driver. Connection pool size and database capacity still bound concurrency, and transactions use a reactive manager."
+          ]
+        },
+        {
+          "title": "Server-Sent Events",
+          "paragraphs": [
+            "Server-Sent Events push a one-way text stream from server to browser over HTTP with reconnection support. Send event identifiers and heartbeats and handle resumption."
+          ]
+        },
+        {
+          "title": "WebSocket",
+          "paragraphs": [
+            "WebSocket provides a long-lived two-way channel. Authenticate the connection, limit message size, handle slow consumers, and plan how messages reach users across instances."
+          ]
+        },
+        {
+          "title": "Reactive vs virtual thread architecture",
+          "paragraphs": [
+            "Virtual threads let ordinary blocking code scale to many concurrent waits, while reactive pipelines add streaming and backpressure operators. Choose by workload, libraries, and team ability to debug."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

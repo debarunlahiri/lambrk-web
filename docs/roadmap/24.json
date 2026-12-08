@@ -1,0 +1,251 @@
+{
+  "slug": "roadmap-24-sql-and-database-concepts",
+  "title": "SQL and Database Concepts",
+  "category": "Database and Persistence",
+  "description": "Design a PostgreSQL order schema and query customer revenue with joins, CTEs, window functions, and useful indexes.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Relational modeling and query planning",
+      "paragraphs": [
+        "Primary keys identify rows, foreign keys preserve references, and unique constraints enforce business uniqueness at the database boundary. Normalization reduces update anomalies; selective denormalization can improve reads but adds synchronization work. Joins combine related rows, subqueries express nested selection, CTEs name query stages, and window functions calculate across related rows without collapsing each row as GROUP BY does.",
+        "A B-tree index supports useful equality and range access patterns. Composite key order affects which predicates and orderings it can serve; covering indexes may reduce table lookups but increase storage and write work. EXPLAIN describes a plan, while EXPLAIN ANALYZE executes the statement and measures it. Views store a query definition; materialized views store refreshable results. Triggers and stored procedures centralize database behavior but can make write paths less visible to application readers."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Transactions and scale",
+      "paragraphs": [
+        "ACID combines atomicity, consistency of enforced invariants, isolation, and durability under the database’s guarantees. Dirty reads observe uncommitted work, non-repeatable reads observe changed rows, and phantoms observe changed matching sets. MVCC supplies versioned visibility, but exact isolation behavior depends on the engine. Locks can deadlock; acquire resources consistently and retry a complete safe transaction when appropriate.",
+        "Partitioning splits a logical table; replication copies data; sharding distributes ownership across databases. Each changes query routing, operational complexity, and failure handling. A replica can lag, so a read immediately after a write may need primary routing. The following SQL targets PostgreSQL and should be used only in a reader-created learning database."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "customer revenue",
+          "description": "Design a PostgreSQL order schema and query customer revenue with joins, CTEs, window functions, and useful indexes.",
+          "files": [
+            {
+              "filename": "customer-revenue.sql",
+              "language": "sql",
+              "value": "CREATE TABLE customer (\n    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    email text NOT NULL UNIQUE\n);\nCREATE TABLE purchase_order (\n    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    customer_id bigint NOT NULL REFERENCES customer(id),\n    status text NOT NULL CHECK (status IN ('PLACED', 'PAID', 'CANCELLED')),\n    total_cents bigint NOT NULL CHECK (total_cents >= 0),\n    created_at timestamptz NOT NULL DEFAULT now()\n);\nCREATE INDEX purchase_order_customer_time\n    ON purchase_order (customer_id, created_at DESC)\n    INCLUDE (total_cents, status);\nINSERT INTO customer (email) VALUES ('mira@example.com'), ('sam@example.com');\nINSERT INTO purchase_order (customer_id, status, total_cents) VALUES\n    (1, 'PAID', 12000), (1, 'PAID', 8000), (2, 'PAID', 15000), (2, 'CANCELLED', 5000);\nWITH totals AS (\n    SELECT c.id, c.email, COALESCE(SUM(o.total_cents), 0) AS revenue_cents\n    FROM customer c\n    LEFT JOIN purchase_order o ON o.customer_id = c.id AND o.status = 'PAID'\n    GROUP BY c.id, c.email\n)\nSELECT email, revenue_cents,\n       DENSE_RANK() OVER (ORDER BY revenue_cents DESC) AS revenue_rank\nFROM totals\nORDER BY revenue_rank, email;\nBEGIN;\nUPDATE purchase_order\nSET status = 'PAID'\nWHERE id = 4 AND status = 'PLACED';\nCOMMIT;\nEXPLAIN\nSELECT id, total_cents FROM purchase_order\nWHERE customer_id = 1 ORDER BY created_at DESC LIMIT 20;\n"
+            }
+          ],
+          "result": "Mira has 20,000 cents of paid revenue and Sam has 15,000. The conditional update leaves the cancelled order unchanged.",
+          "discussion": [
+            "The status predicate stays inside the LEFT JOIN condition so customers with no paid orders remain visible. COALESCE supplies zero instead of a null aggregate.",
+            "The index targets one customer’s recent orders. A tiny training table may still receive a sequential scan because the planner correctly estimates it is cheaper."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Never use EXPLAIN ANALYZE on a destructive statement while assuming it is read-only.",
+        "An index cannot fix an unbounded result set, stale statistics, or an incorrect join."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "A revenue query duplicates totals after joining line items. Why?",
+        "The join multiplied order rows before aggregation. Aggregate at the intended grain or pre-aggregate child rows before joining; DISTINCT is not a universal repair."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Primary and foreign keys",
+          "paragraphs": [
+            "Primary keys identify rows; foreign keys enforce references to valid parent keys. They preserve integrity even when writes bypass the application, but require indexes and lifecycle policies appropriate to workload."
+          ]
+        },
+        {
+          "title": "Unique constraints",
+          "paragraphs": [
+            "Unique constraints enforce business uniqueness under concurrent writes. A prior SELECT check cannot replace the database constraint because another transaction can insert between check and write."
+          ]
+        },
+        {
+          "title": "Joins",
+          "paragraphs": [
+            "Joins combine rows according to a relationship/predicate. Understand one-to-many multiplication, null extension in outer joins, and aggregation grain before calculating totals."
+          ]
+        },
+        {
+          "title": "Subqueries",
+          "paragraphs": [
+            "A subquery embeds a query result in another expression or relation. Correlation and execution plans determine whether it is efficient; rewriting as a join can change semantics."
+          ]
+        },
+        {
+          "title": "Common Table Expressions",
+          "paragraphs": [
+            "A CTE names a query stage for clarity or recursion. Optimization/materialization behavior is database/version-specific, so inspect the actual plan rather than assuming a permanent temporary table."
+          ]
+        },
+        {
+          "title": "Window functions",
+          "paragraphs": [
+            "Window functions calculate over a partition/order while retaining rows. Define ties and frame boundaries explicitly; ranking and running sums have different ordering requirements."
+          ]
+        },
+        {
+          "title": "Views and materialized views",
+          "paragraphs": [
+            "A view stores a query definition; a materialized view stores refreshable results. Refresh cost and staleness must be part of the read contract."
+          ]
+        },
+        {
+          "title": "Stored procedures",
+          "paragraphs": [
+            "Stored procedures execute database-side routines with engine-specific transaction and parameter behavior. They can centralize work but need versioning, access control, and observable error contracts."
+          ]
+        },
+        {
+          "title": "Triggers",
+          "paragraphs": [
+            "Triggers react to table events and can enforce or record database-side effects. Hidden recursive or expensive trigger work complicates latency and correctness diagnosis."
+          ]
+        },
+        {
+          "title": "Indexing",
+          "paragraphs": [
+            "Indexes accelerate selected access paths while consuming storage and write work. Select them from real predicates/orderings and remove redundant structures only with workload evidence."
+          ]
+        },
+        {
+          "title": "B-Tree indexes",
+          "paragraphs": [
+            "B-tree indexes maintain ordered keys for equality/range navigation. They do not guarantee every query uses the index or that a nonselective predicate benefits."
+          ]
+        },
+        {
+          "title": "Composite indexes",
+          "paragraphs": [
+            "Composite indexes order several columns lexicographically. Leading columns, range predicates, ordering, and selectivity determine useful access; column order is a workload decision."
+          ]
+        },
+        {
+          "title": "Covering indexes",
+          "paragraphs": [
+            "A covering index includes values needed by a query to reduce table access where the engine permits. Visibility checks and engine behavior can still require heap/table visits."
+          ]
+        },
+        {
+          "title": "Execution plans",
+          "paragraphs": [
+            "Execution plans describe access, joins, estimates, and costs. Compare estimated and actual rows carefully; ANALYZE variants execute work and can mutate data for write statements."
+          ]
+        },
+        {
+          "title": "Query optimization",
+          "paragraphs": [
+            "Optimize query shape, bounded results, statistics, predicates, and indexes together. A syntactically shorter query is not necessarily cheaper or semantically equivalent."
+          ]
+        },
+        {
+          "title": "Database normalization",
+          "paragraphs": [
+            "Normalization separates facts to avoid insertion/update/deletion anomalies. Choose keys and dependencies deliberately rather than splitting tables solely to maximize table count."
+          ]
+        },
+        {
+          "title": "Denormalization",
+          "paragraphs": [
+            "Denormalization duplicates derived or related data for read efficiency. Define the authoritative source, update mechanism, repair path, and accepted staleness window."
+          ]
+        },
+        {
+          "title": "ACID properties",
+          "paragraphs": [
+            "Atomicity, consistency, isolation, and durability describe transaction properties under the database's guarantees. Application invariants still require suitable constraints and correctly scoped transactions."
+          ]
+        },
+        {
+          "title": "Database locking",
+          "paragraphs": [
+            "Locks coordinate conflicting access at rows, ranges, tables, or other engine-defined granularity. Hold them briefly and inspect wait time rather than assuming every slow query needs an index."
+          ]
+        },
+        {
+          "title": "Database deadlocks",
+          "paragraphs": [
+            "Deadlocks arise from cyclic lock waits; a database typically aborts a participant. Retry a safe complete transaction with bounds and consistent lock acquisition order."
+          ]
+        },
+        {
+          "title": "Transaction isolation levels",
+          "paragraphs": [
+            "Isolation controls which concurrent effects may be observed. Engine implementations differ, so map the specific invariant to actual database semantics rather than only the level's name."
+          ]
+        },
+        {
+          "title": "Dirty reads",
+          "paragraphs": [
+            "A dirty read observes another transaction's uncommitted change. That value may later roll back, making dependent decisions invalid."
+          ]
+        },
+        {
+          "title": "Non-repeatable reads",
+          "paragraphs": [
+            "A non-repeatable read sees a previously read row change during one transaction's observations. Whether it occurs depends on isolation and explicit locking."
+          ]
+        },
+        {
+          "title": "Phantom reads",
+          "paragraphs": [
+            "A phantom is a change in the set of rows matching a predicate. Protecting an individual row does not necessarily protect an absent row or an entire range invariant."
+          ]
+        },
+        {
+          "title": "MVCC",
+          "paragraphs": [
+            "MVCC retains versions to support snapshot visibility and concurrency. Long transactions can retain old versions and create cleanup/storage pressure despite few explicit locks."
+          ]
+        },
+        {
+          "title": "Database partitioning",
+          "paragraphs": [
+            "Partitioning divides one logical table into managed segments. Partition pruning depends on query predicates and partition keys; it does not automatically distribute database ownership across servers."
+          ]
+        },
+        {
+          "title": "Database replication",
+          "paragraphs": [
+            "Replication copies data for availability/read capacity. Lag, failover, promotion, and conflict behavior determine whether read-after-write and durability expectations hold."
+          ]
+        },
+        {
+          "title": "Database sharding",
+          "paragraphs": [
+            "Sharding distributes ownership across databases. Cross-shard joins, transactions, hot keys, resharding, and global identifiers become explicit application/platform concerns."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

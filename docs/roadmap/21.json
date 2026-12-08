@@ -1,0 +1,213 @@
+{
+  "slug": "roadmap-21-spring-boot-fundamentals",
+  "title": "Spring Boot Fundamentals",
+  "category": "Spring Boot",
+  "description": "Create a complete Spring Boot project scaffold with managed dependencies, typed settings, validation, and a REST endpoint.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Boot assembles a Spring application",
+      "paragraphs": [
+        "Spring provides the container and framework modules; Boot supplies curated dependency management, starters, conditional auto-configuration, embedded-server conventions, and operational integration. Spring Initializr generates a compatible project starting point. @SpringBootApplication combines configuration, component scanning, and auto-configuration. Place it above application packages so scanning has a clear boundary.",
+        "SpringApplication prepares the environment, creates and refreshes a context, initializes the selected web server when applicable, and invokes startup runners. ApplicationRunner exposes parsed arguments; CommandLineRunner receives raw strings. Tomcat is a common servlet default; Jetty is an alternative chosen through dependencies. DevTools supports development feedback and should not be treated as a production runtime dependency."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Configuration that remains understandable",
+      "paragraphs": [
+        "Properties, YAML, environment variables, and command-line inputs participate in defined property precedence. Profiles select coherent environment variations. @ConfigurationProperties binds related settings into a typed object; validation should reject invalid configuration early. Never rely on a banner as a health signal or commit actual production secrets.",
+        "The example targets Java 21 and Boot 3.5.16 as a versioned learning baseline, not a claim about the newest release. Each later chapter states additional dependencies. Each application example is an independent project variant; do not put every demonstrated @SpringBootApplication in one scanned package."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "pom",
+          "description": "Create a complete Spring Boot project scaffold with managed dependencies, typed settings, validation, and a REST endpoint.",
+          "files": [
+            {
+              "filename": "pom.xml",
+              "language": "xml",
+              "value": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\"\n         xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n  <modelVersion>4.0.0</modelVersion>\n  <parent>\n    <groupId>org.springframework.boot</groupId>\n    <artifactId>spring-boot-starter-parent</artifactId>\n    <version>3.5.16</version>\n    <relativePath/>\n  </parent>\n  <groupId>training</groupId>\n  <artifactId>catalog-training</artifactId>\n  <version>1.0.0</version>\n  <properties><java.version>21</java.version></properties>\n  <dependencies>\n    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>\n    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-validation</artifactId></dependency>\n    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-actuator</artifactId></dependency>\n    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>\n  </dependencies>\n  <build><plugins><plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin></plugins></build>\n</project>\n"
+            },
+            {
+              "filename": "src/main/java/training/CatalogApplication.java",
+              "language": "java",
+              "value": "package training;\n\nimport jakarta.validation.constraints.Min;\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.boot.context.properties.ConfigurationProperties;\nimport org.springframework.boot.context.properties.EnableConfigurationProperties;\nimport org.springframework.validation.annotation.Validated;\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.RestController;\n\n@SpringBootApplication\n@EnableConfigurationProperties(CatalogApplication.CatalogSettings.class)\npublic class CatalogApplication {\n    public static void main(String[] args) { SpringApplication.run(CatalogApplication.class, args); }\n    @Validated\n    @ConfigurationProperties(\"catalog\")\n    public record CatalogSettings(@Min(1) int pageSize) {}\n    @RestController\n    public static class CatalogController {\n        private final CatalogSettings settings;\n        public CatalogController(CatalogSettings settings) { this.settings = settings; }\n        @GetMapping(\"/api/catalog/settings\")\n        public CatalogSettings settings() { return settings; }\n    }\n}\n"
+            },
+            {
+              "filename": "src/main/resources/application.yml",
+              "language": "yaml",
+              "value": "spring:\n  application:\n    name: catalog-training\ncatalog:\n  page-size: 25\nmanagement:\n  endpoints:\n    web:\n      exposure:\n        include: health,info\n"
+            }
+          ],
+          "result": "A reader-created application exposes GET /api/catalog/settings with {\"pageSize\":25}. A page size below one should fail configuration validation during startup.",
+          "discussion": [
+            "The Maven parent manages compatible dependency versions. The example declares actual web, validation, actuator, and test dependencies instead of assuming annotations appear on the classpath.",
+            "The controller returns a configuration value through Jackson. A private operational setting should not be exposed this way; this endpoint exists to demonstrate binding without credentials or hidden infrastructure."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not combine all chapter application classes into one package and expect independent configurations.",
+        "Check dependency advisories and support policies before selecting a production patch release."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "Why does setting an environment variable change a YAML value?",
+        "Boot merges ordered property sources. Environment-derived configuration can override packaged defaults; inspect the effective environment and binding rather than assuming the file wins."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Spring vs Spring Boot",
+          "paragraphs": [
+            "Spring provides infrastructure modules; Boot supplies dependency conventions, startup integration, and conditional defaults. Boot does not replace the container or remove the need to understand bean and proxy behavior."
+          ]
+        },
+        {
+          "title": "Spring Boot architecture",
+          "paragraphs": [
+            "Boot assembles environment preparation, context refresh, auto-configuration, web-server integration, and operational defaults. Most features activate because compatible classes/properties/beans are present."
+          ]
+        },
+        {
+          "title": "Spring Boot Starter",
+          "paragraphs": [
+            "A starter groups dependencies for a capability such as MVC, security, or JPA. Dependency management controls compatible versions; a starter alone is not the auto-configuration implementation."
+          ]
+        },
+        {
+          "title": "Spring Initializr",
+          "paragraphs": [
+            "Initializr generates a project with compatible build metadata and selected capabilities. Review generated package structure, Java baseline, and dependency choices rather than treating the download as production architecture."
+          ]
+        },
+        {
+          "title": "Auto-configuration",
+          "paragraphs": [
+            "Auto-configuration registers conditional defaults based on the environment and application. User-defined beans often override defaults through missing-bean conditions; inspect condition reports when behavior is unexpected."
+          ]
+        },
+        {
+          "title": "Embedded Tomcat",
+          "paragraphs": [
+            "Embedded Tomcat runs the servlet server inside the application process for common MVC setups. Tune threads, timeouts, and forwarding/trust configuration according to the actual deployment."
+          ]
+        },
+        {
+          "title": "Embedded Jetty",
+          "paragraphs": [
+            "Embedded Jetty is an alternative servlet-server integration selected through compatible dependencies. Switching servers requires reviewing packaging, supported features, and configuration rather than changing a label."
+          ]
+        },
+        {
+          "title": "Spring Boot application lifecycle",
+          "paragraphs": [
+            "Startup progresses through environment preparation, context creation/refresh, server readiness, and runners. Shutdown should stop admission and drain bounded work without relying on endless completion waits."
+          ]
+        },
+        {
+          "title": "@SpringBootApplication",
+          "paragraphs": [
+            "@SpringBootApplication combines configuration, component scanning, and auto-configuration enablement. Its package placement determines the normal discovery boundary for application components."
+          ]
+        },
+        {
+          "title": "@EnableAutoConfiguration",
+          "paragraphs": [
+            "@EnableAutoConfiguration imports Boot's conditional configuration machinery. It should not be confused with scanning every class from every dependency."
+          ]
+        },
+        {
+          "title": "SpringApplication",
+          "paragraphs": [
+            "SpringApplication orchestrates launch, listeners, environment, context type, and failure handling. Customizing it should address a concrete startup requirement rather than bypassing standard lifecycle contracts."
+          ]
+        },
+        {
+          "title": "ApplicationRunner",
+          "paragraphs": [
+            "ApplicationRunner receives parsed ApplicationArguments after context startup. A runner failure can fail application startup, so do not put unbounded background loops in it."
+          ]
+        },
+        {
+          "title": "CommandLineRunner",
+          "paragraphs": [
+            "CommandLineRunner receives raw argument strings. Choose one startup runner form deliberately and keep ordering and failure behavior clear when several runners exist."
+          ]
+        },
+        {
+          "title": "Application properties",
+          "paragraphs": [
+            "Properties files express key/value configuration and can provide packaged defaults. Effective values still depend on higher-priority environment, command-line, and config-data sources."
+          ]
+        },
+        {
+          "title": "YAML configuration",
+          "paragraphs": [
+            "YAML groups configuration hierarchically and is sensitive to indentation and scalar interpretation. Quote ambiguous values and avoid duplicate keys that hide intended settings."
+          ]
+        },
+        {
+          "title": "Externalized configuration",
+          "paragraphs": [
+            "External configuration changes deployment behavior without rebuilding the jar. Define precedence, validation, secret ownership, and which settings may safely change between environments."
+          ]
+        },
+        {
+          "title": "Spring Profiles",
+          "paragraphs": [
+            "Profiles select coherent sets of bean/config variations. Avoid creating dozens of overlapping profiles whose combinations have no reviewed behavior."
+          ]
+        },
+        {
+          "title": "Configuration properties",
+          "paragraphs": [
+            "@ConfigurationProperties binds a cohesive namespace into typed fields/records and supports validation. It makes configuration contracts clearer than scattering unrelated @Value expressions across services."
+          ]
+        },
+        {
+          "title": "Banner configuration",
+          "paragraphs": [
+            "A banner changes startup presentation, not readiness or health. Disabling or customizing it should never substitute for logs, probes, and observable startup failure reporting."
+          ]
+        },
+        {
+          "title": "DevTools",
+          "paragraphs": [
+            "DevTools improves local restart/reload experience. It belongs to development workflows and should not be used as a production deployment or hot-patching mechanism."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

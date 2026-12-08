@@ -1,0 +1,208 @@
+{
+  "slug": "roadmap-31-asynchronous-and-scheduled-processing",
+  "title": "Asynchronous and Scheduled Processing",
+  "category": "Advanced Spring Boot",
+  "description": "Run bounded asynchronous jobs and scheduled maintenance with clear executor, failure, and restart behavior.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Async and scheduling boundaries",
+      "paragraphs": [
+        "@EnableAsync and @Async submit proxied calls to a TaskExecutor. ThreadPoolTaskExecutor exposes pool size, queue capacity, and rejection policy; unbounded queues hide overload until latency or memory fails. CompletableFuture lets callers observe results and compose errors. A void async method needs an uncaught-exception policy because the original caller cannot await its failure.",
+        "@EnableScheduling activates @Scheduled methods. Fixed delay waits after completion; fixed rate targets a schedule relative to start times; cron expresses calendar timing and needs an intentional time zone. In a multi-instance deployment every instance may schedule the task. Quartz, ShedLock, or a dedicated scheduler can coordinate execution, but leases and recovery semantics still matter."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Batch restart is a data problem",
+      "paragraphs": [
+        "Spring Batch separates JobLauncher, JobRepository metadata, and steps with ItemReader, ItemProcessor, and ItemWriter. Chunk processing groups commit work; partitioning divides independent ranges. Retry transient failures with limits, distinguish retry from skip, and make writes idempotent so a restart does not duplicate effects. Job parameters identify logical executions, not simply an arbitrary timestamp added to bypass restart rules. Add the batch starter only when using actual Batch jobs."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "AsyncJobs",
+          "description": "Run bounded asynchronous jobs and scheduled maintenance with clear executor, failure, and restart behavior.",
+          "files": [
+            {
+              "filename": "AsyncJobs.java",
+              "language": "java",
+              "value": "package training;\nimport java.util.concurrent.CompletableFuture;\nimport java.util.concurrent.Executor;\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.scheduling.annotation.*;\nimport org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;\nimport org.springframework.stereotype.Service;\n\n@Configuration\n@EnableAsync\n@EnableScheduling\npublic class AsyncJobs {\n    @Bean(\"exports\") Executor exports() {\n        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();\n        executor.setCorePoolSize(2);\n        executor.setMaxPoolSize(4);\n        executor.setQueueCapacity(20);\n        executor.setThreadNamePrefix(\"export-\");\n        executor.setWaitForTasksToCompleteOnShutdown(true);\n        executor.setAwaitTerminationSeconds(10);\n        executor.initialize();\n        return executor;\n    }\n    @Service public static class ExportService {\n        @Async(\"exports\")\n        public CompletableFuture<String> export(String account) {\n            if (account == null || account.isBlank()) {\n                return CompletableFuture.failedFuture(new IllegalArgumentException(\"Account required\"));\n            }\n            String csv = \"account,status\\n\" + account.replaceAll(\"[^a-zA-Z0-9_-]\", \"_\") + \",ready\\n\";\n            return CompletableFuture.completedFuture(csv);\n        }\n    }\n    @Service public static class Maintenance {\n        private final java.util.concurrent.atomic.AtomicLong runs = new java.util.concurrent.atomic.AtomicLong();\n        @Scheduled(fixedDelayString = \"${maintenance.delay-ms:60000}\")\n        public void inspect() { runs.incrementAndGet(); }\n        public long runs() { return runs.get(); }\n    }\n}\n"
+            }
+          ],
+          "result": "Export calls made through another managed bean return an observable future on a bounded executor. Maintenance runs independently in each application instance.",
+          "discussion": [
+            "The queue and worker ceiling make overload explicit: once exhausted, submission can be rejected. An HTTP caller should map rejection to a deliberate overload response or durable job queue.",
+            "The scheduled counter demonstrates lifecycle only, not a cluster-safe business job. Durable exports need stored job state, ownership, retry count, and an idempotent output location."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "@Async self-calls are not intercepted by the usual proxy.",
+        "Do not use a local scheduled method alone to guarantee exactly one cluster-wide payment job."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "An instance dies halfway through a batch. What must a restart know?",
+        "The durable checkpoint, committed output, job identity, and item-level idempotency rules. A thread pool by itself cannot reconstruct business progress."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "@EnableAsync",
+          "paragraphs": [
+            "@EnableAsync turns on processing of @Async annotations. The calls are intercepted by proxies, so a method invoked from within the same class still runs synchronously."
+          ]
+        },
+        {
+          "title": "@Async",
+          "paragraphs": [
+            "@Async submits a method to an executor and returns immediately. Return CompletableFuture when callers need the outcome; exceptions from void methods go to an uncaught exception handler."
+          ]
+        },
+        {
+          "title": "TaskExecutor",
+          "paragraphs": [
+            "TaskExecutor is Spring's abstraction for running tasks. Choose and name the executor deliberately, because queueing and rejection behavior determine what happens under load."
+          ]
+        },
+        {
+          "title": "ThreadPoolTaskExecutor",
+          "paragraphs": [
+            "ThreadPoolTaskExecutor configures core size, maximum size, queue capacity, and rejection policy. The pool grows beyond core size only after the queue fills, so an unbounded queue disables the maximum."
+          ]
+        },
+        {
+          "title": "CompletableFuture integration",
+          "paragraphs": [
+            "CompletableFuture composes asynchronous results with thenApply, thenCompose, allOf, and error handlers. Pass an explicit executor for blocking work and set timeouts."
+          ]
+        },
+        {
+          "title": "@EnableScheduling",
+          "paragraphs": [
+            "@EnableScheduling activates detection of scheduled methods. Review the scheduler pool size, since long jobs can delay others sharing a small pool."
+          ]
+        },
+        {
+          "title": "@Scheduled",
+          "paragraphs": [
+            "@Scheduled runs a method on a delay, rate, or cron trigger. Every application instance schedules it independently unless something coordinates them."
+          ]
+        },
+        {
+          "title": "Cron expressions",
+          "paragraphs": [
+            "Spring cron expressions have six fields starting with seconds. Specify a time zone and consider daylight-saving changes that skip or repeat local times."
+          ]
+        },
+        {
+          "title": "Fixed rate vs fixed delay",
+          "paragraphs": [
+            "Fixed rate measures from one scheduled start to the next, while fixed delay waits after completion. Use fixed delay when runs must not crowd each other."
+          ]
+        },
+        {
+          "title": "Quartz Scheduler",
+          "paragraphs": [
+            "Quartz is a job scheduler with persistent job stores, calendars, misfire policies, and clustering. It suits dynamic or durable schedules that annotations cannot express."
+          ]
+        },
+        {
+          "title": "ShedLock",
+          "paragraphs": [
+            "ShedLock uses a shared lock so a scheduled task runs on at most one instance at a time. It does not schedule or retry work, and lock duration must exceed expected execution safely."
+          ]
+        },
+        {
+          "title": "Distributed job scheduling",
+          "paragraphs": [
+            "Distributed job scheduling assigns work across instances despite crashes. Persist job state, claim work with leases, and make execution idempotent because a job may run more than once."
+          ]
+        },
+        {
+          "title": "Spring Batch",
+          "paragraphs": [
+            "Spring Batch structures finite bulk processing into jobs and steps with transactions, statistics, and restart support. Pair it with a scheduler to decide when jobs start."
+          ]
+        },
+        {
+          "title": "JobRepository",
+          "paragraphs": [
+            "JobRepository stores job instances, executions, and step progress. Restart depends on this metadata being durable and consistent with processed data."
+          ]
+        },
+        {
+          "title": "JobLauncher",
+          "paragraphs": [
+            "JobLauncher starts a job with parameters that identify the job instance. Spring Batch 5, used by Boot 3.5, rejects rerunning an already completed instance with the same identifying parameters."
+          ]
+        },
+        {
+          "title": "ItemReader",
+          "paragraphs": [
+            "ItemReader supplies one item at a time and signals the end with null. A restartable reader saves its position and reads in a stable order."
+          ]
+        },
+        {
+          "title": "ItemProcessor",
+          "paragraphs": [
+            "ItemProcessor transforms or validates an item, and returning null filters it out. Keep it free of irreversible side effects because items can be reprocessed."
+          ]
+        },
+        {
+          "title": "ItemWriter",
+          "paragraphs": [
+            "ItemWriter receives a chunk of items to persist. Use batched, idempotent writes so a retried chunk does not duplicate results."
+          ]
+        },
+        {
+          "title": "Chunk processing",
+          "paragraphs": [
+            "Chunk processing reads and processes items, then writes them within one transaction per chunk. Chunk size trades commit overhead against memory and the amount of work repeated after failure."
+          ]
+        },
+        {
+          "title": "Batch partitioning",
+          "paragraphs": [
+            "Partitioning splits data into independent ranges processed by separate step executions. Balance the ranges and bound concurrency by database and downstream capacity."
+          ]
+        },
+        {
+          "title": "Retry and restart mechanisms",
+          "paragraphs": [
+            "Retry handles transient failures and restart resumes a failed job from recorded progress. Limit attempts, separate bad records through skip rules, and test recovery after a partial write."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

@@ -1,0 +1,160 @@
+{
+  "slug": "roadmap-07-java-functional-programming",
+  "title": "Java Functional Programming",
+  "category": "Core Java",
+  "description": "Compose validation, transformation, and notification behavior with functional interfaces and explicit side effects.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/java.svg",
+  "imageAlt": "Java compilation and execution diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Functions as values",
+      "paragraphs": [
+        "A functional interface has one abstract method; default methods do not change that rule. A lambda supplies its implementation, and captured local variables must be final or effectively final. Predicate returns a boolean, Function maps values, Consumer performs an action, Supplier creates values, and BiFunction accepts two arguments. Method and constructor references provide a compact implementation when an existing signature fits.",
+        "Function composition chains transformations; Predicate.and and or short-circuit logical rules. A pure function depends only on its inputs and produces no observable side effects. Higher-order functions accept or return functions, enabling reusable policies without an inheritance hierarchy."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Model absence and effects honestly",
+      "paragraphs": [
+        "Optional describes a potentially absent result; it does not replace every nullable field or parameter. map transforms a present value, flatMap avoids nested Optionals, and orElseGet constructs a fallback lazily. orElse evaluates its argument immediately. Keep persistence, network calls, and notifications outside pure transformations so retries and tests have predictable effects."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "FunctionalCheckoutDemo",
+          "description": "Compose validation, transformation, and notification behavior with functional interfaces and explicit side effects.",
+          "files": [
+            {
+              "filename": "FunctionalCheckoutDemo.java",
+              "language": "java",
+              "value": "import java.math.BigDecimal;\nimport java.util.List;\nimport java.util.Optional;\nimport java.util.function.Consumer;\nimport java.util.function.Function;\nimport java.util.function.Predicate;\nimport java.util.function.Supplier;\n\npublic class FunctionalCheckoutDemo {\n    record Order(String id, BigDecimal total, String email) {}\n    record Receipt(String orderId, BigDecimal charged) {}\n    static Optional<Receipt> process(Order order, Predicate<Order> eligible,\n            Function<Order, Receipt> charge, Consumer<Receipt> notify) {\n        if (!eligible.test(order)) return Optional.empty();\n        Receipt receipt = charge.apply(order);\n        notify.accept(receipt);\n        return Optional.of(receipt);\n    }\n    public static void main(String[] args) {\n        Predicate<Order> positive = order -> order.total().signum() > 0;\n        Predicate<Order> contactable = order -> !order.email().isBlank();\n        Function<BigDecimal, BigDecimal> discount = amount -> amount.multiply(new BigDecimal(\"0.90\"));\n        Function<BigDecimal, BigDecimal> rounding = amount -> amount.setScale(2, java.math.RoundingMode.HALF_UP);\n        Function<Order, Receipt> charge = order -> new Receipt(\n            order.id(), discount.andThen(rounding).apply(order.total()));\n        Consumer<Receipt> notify = System.out::println;\n        Supplier<StringBuilder> reportFactory = StringBuilder::new;\n        StringBuilder report = reportFactory.get();\n        for (Order order : List.of(\n                new Order(\"A\", new BigDecimal(\"100.00\"), \"a@example.com\"),\n                new Order(\"B\", BigDecimal.ZERO, \"b@example.com\"))) {\n            String status = process(order, positive.and(contactable), charge, notify)\n                .map(receipt -> receipt.orderId() + \" paid\")\n                .orElseGet(() -> order.id() + \" skipped\");\n            report.append(status).append('\\n');\n        }\n        System.out.print(report);\n    }\n}\n"
+            }
+          ],
+          "result": "Order A produces a 90.00 receipt and a paid report entry; order B is skipped.",
+          "discussion": [
+            "Discount and rounding are pure amount transformations. Notification is an explicit Consumer applied only after a receipt exists.",
+            "The charge function is an in-memory calculation. A real payment side effect cannot safely be retried merely because it fits the Function interface."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not hide network side effects inside apparently pure validation predicates.",
+        "Optional.get without a presence guarantee turns absence into a runtime failure."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "A fallback database call runs even when an Optional contains a result. Why?",
+        "orElse evaluates the fallback expression before the method is invoked. Use orElseGet with a supplier when fallback work should be lazy."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "Lambda expressions",
+          "paragraphs": [
+            "A lambda supplies behavior for a target functional interface. Captured locals are effectively final, but captured objects can still be mutable and introduce shared-state hazards."
+          ]
+        },
+        {
+          "title": "Functional interfaces",
+          "paragraphs": [
+            "A functional interface has one abstract method after language rules are applied. @FunctionalInterface asks the compiler to verify that contract; default/static methods remain allowed."
+          ]
+        },
+        {
+          "title": "Predicate",
+          "paragraphs": [
+            "Predicate<T> evaluates a boolean condition and supports short-circuit composition. Keep validation side effects explicit so combining rules does not change business state unexpectedly."
+          ]
+        },
+        {
+          "title": "Function",
+          "paragraphs": [
+            "Function<T,R> maps an input to a result. It can be composed, but the interface itself does not guarantee purity, determinism, or absence of blocking I/O."
+          ]
+        },
+        {
+          "title": "Consumer",
+          "paragraphs": [
+            "Consumer<T> accepts input without returning a result and commonly represents a side effect. Failures and retry safety still need a documented contract."
+          ]
+        },
+        {
+          "title": "Supplier",
+          "paragraphs": [
+            "Supplier<T> obtains a value without an input parameter. It enables lazy fallback or factory behavior, but may return the same object repeatedly rather than a fresh instance."
+          ]
+        },
+        {
+          "title": "BiFunction",
+          "paragraphs": [
+            "BiFunction<T,U,R> maps two inputs to a result. Use it for an actual two-argument policy rather than hiding unrelated dependencies in captured global state."
+          ]
+        },
+        {
+          "title": "Method references",
+          "paragraphs": [
+            "A method reference adapts an existing compatible method to a functional interface. Static, bound-instance, and unbound-instance forms have different receiver/argument arrangements."
+          ]
+        },
+        {
+          "title": "Constructor references",
+          "paragraphs": [
+            "A constructor reference such as ArrayList::new supplies object creation behavior. The target interface signature chooses the matching constructor and expected result type."
+          ]
+        },
+        {
+          "title": "Optional",
+          "paragraphs": [
+            "Optional models an absent or present result. map/flatMap transform it, orElseGet computes a lazy fallback, and get without a presence guarantee replaces one null hazard with another failure."
+          ]
+        },
+        {
+          "title": "Function composition",
+          "paragraphs": [
+            "andThen applies the current function then the next; compose applies a prior function first. Keep type transitions and failure boundaries visible when chaining transformations."
+          ]
+        },
+        {
+          "title": "Pure functions",
+          "paragraphs": [
+            "A pure function has no observable side effects and depends only on its inputs. This makes caching, retry reasoning, and focused verification easier but does not eliminate computational cost."
+          ]
+        },
+        {
+          "title": "Higher-order functions",
+          "paragraphs": [
+            "A higher-order function accepts or returns another function. It can separate policy from traversal, provided captured dependencies and execution timing remain clear to callers."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Java 21 API reference",
+      "href": "https://docs.oracle.com/en/java/javase/21/docs/api/index.html"
+    }
+  ]
+}

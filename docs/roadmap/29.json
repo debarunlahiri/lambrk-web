@@ -1,0 +1,202 @@
+{
+  "slug": "roadmap-29-jwt-oauth2-and-openid-connect",
+  "title": "JWT, OAuth2 and OpenID Connect",
+  "category": "Spring Security",
+  "description": "Configure a JWT resource server with issuer and audience validation, then distinguish OAuth2 authorization from OIDC login.",
+  "prerequisites": "Java 21. Framework examples target Spring Boot 3.5 and Spring Framework 6.2; use the chapter dependency notes before copying files.",
+  "image": "/docs/spring-boot.svg",
+  "imageAlt": "Spring Boot application architecture diagram",
+  "caption": "Read the concepts, follow the complete example, and evaluate the failure cases.",
+  "sections": [
+    {
+      "id": "lesson-1",
+      "title": "Token and protocol responsibilities",
+      "paragraphs": [
+        "A signed JWT has encoded header and claims plus a signature; encoding is not encryption. Validate algorithm policy, signature, issuer, audience, expiration, and other required claims. Symmetric signing shares a secret; asymmetric signing separates private signing keys from public verification keys. Access tokens authorize resource access, refresh tokens obtain replacement access tokens, and short expiration reduces exposure but does not provide immediate revocation.",
+        "OAuth2 delegates authorization. Authorization Code with PKCE protects the code exchange for public clients; Client Credentials represents a client application rather than an end user. OpenID Connect adds identity semantics, including an ID token that should not be substituted for an API access token. A resource server validates tokens, an authorization server issues them, and an OAuth2 client obtains and uses them."
+      ]
+    },
+    {
+      "id": "lesson-2",
+      "title": "Revocation and service boundaries",
+      "paragraphs": [
+        "Refresh rotation needs server-side replay detection and a defined reuse policy. JWT revocation may require short lifetimes, introspection, deny lists, or coordinated session state depending on requirements. Keycloak can act as an identity provider, but roles, audiences, and client configuration must match the API’s contract. Service-to-service authentication may use scoped client credentials and, where appropriate, mutual TLS.",
+        "Add spring-boot-starter-oauth2-resource-server. This configuration is for a bearer-only API with no session or cookie authentication. It deliberately disables CSRF only for that explicit application model. It uses the issuer’s JWK discovery and additionally validates the expected audience."
+      ]
+    },
+    {
+      "id": "worked-example",
+      "title": "Build it step by step",
+      "paragraphs": [],
+      "examples": [
+        {
+          "title": "TokenSecurity",
+          "description": "Configure a JWT resource server with issuer and audience validation, then distinguish OAuth2 authorization from OIDC login.",
+          "files": [
+            {
+              "filename": "TokenSecurity.java",
+              "language": "java",
+              "value": "package training;\nimport org.springframework.beans.factory.annotation.Value;\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.security.config.Customizer;\nimport org.springframework.security.config.annotation.web.builders.HttpSecurity;\nimport org.springframework.security.config.http.SessionCreationPolicy;\nimport org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;\nimport org.springframework.security.oauth2.core.OAuth2Error;\nimport org.springframework.security.oauth2.core.OAuth2TokenValidator;\nimport org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;\nimport org.springframework.security.oauth2.jwt.*;\nimport org.springframework.security.web.SecurityFilterChain;\n\n@Configuration\npublic class TokenSecurity {\n    @Bean JwtDecoder decoder(@Value(\"${security.issuer}\") String issuer,\n            @Value(\"${security.audience}\") String audience) {\n        NimbusJwtDecoder decoder = JwtDecoders.fromIssuerLocation(issuer);\n        OAuth2TokenValidator<Jwt> audienceValidator = jwt -> jwt.getAudience().contains(audience)\n            ? OAuth2TokenValidatorResult.success()\n            : OAuth2TokenValidatorResult.failure(new OAuth2Error(\"invalid_token\", \"Audience rejected\", null));\n        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(\n            JwtValidators.createDefaultWithIssuer(issuer), audienceValidator));\n        return decoder;\n    }\n    @Bean SecurityFilterChain api(HttpSecurity http) throws Exception {\n        return http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))\n            .csrf(csrf -> csrf.disable())\n            .authorizeHttpRequests(rules -> rules\n                .requestMatchers(\"/actuator/health\").permitAll()\n                .requestMatchers(\"/api/admin/**\").hasAuthority(\"SCOPE_admin\")\n                .anyRequest().hasAuthority(\"SCOPE_catalog.read\"))\n            .oauth2ResourceServer(server -> server.jwt(Customizer.withDefaults()))\n            .build();\n    }\n}\n"
+            },
+            {
+              "filename": "application.yml",
+              "language": "yaml",
+              "value": "security:\n  issuer: ${OIDC_ISSUER}\n  audience: catalog-api\n"
+            }
+          ],
+          "result": "Valid access tokens for catalog-api with catalog.read scope can use ordinary API routes. Invalid issuer/audience/expiry or missing scopes are rejected.",
+          "discussion": [
+            "The default issuer validator is retained when the audience validator is added; replacing the validator with only an audience check would discard essential validation.",
+            "This API does not implement login, mint refresh tokens, or treat an ID token as API authorization. Those responsibilities belong to the identity-provider/client integration."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production-decisions",
+      "title": "Tradeoffs and failure cases",
+      "paragraphs": [],
+      "pitfalls": [
+        "Do not accept a token merely because its payload can be decoded.",
+        "Do not reuse this CSRF-disabled chain for a cookie-authenticated browser application."
+      ]
+    },
+    {
+      "id": "interview-scenario",
+      "title": "Reason through a scenario",
+      "paragraphs": [
+        "A JWT signature is valid but the token was issued for a different API. Is it acceptable?",
+        "No. Audience validation binds the token to its intended resource. Signature validity alone does not establish that this service should accept it."
+      ]
+    },
+    {
+      "id": "topic-checklist",
+      "title": "Concept reference",
+      "paragraphs": [
+        "Explore each concept, then connect it to the worked example and the tradeoffs in this chapter."
+      ],
+      "concepts": [
+        {
+          "title": "JWT structure",
+          "paragraphs": [
+            "A signed JWT has a Base64URL header, payload, and signature. The payload is readable by anyone holding it, so keep secrets out and validate signature, algorithm, issuer, audience, and time claims."
+          ]
+        },
+        {
+          "title": "Access tokens",
+          "paragraphs": [
+            "Access tokens authorize calls to a resource server. Give them a narrow audience, limited scopes, and a short lifetime, and treat bearer tokens as usable by whoever possesses them."
+          ]
+        },
+        {
+          "title": "Refresh tokens",
+          "paragraphs": [
+            "Refresh tokens obtain new access tokens without another login. They are long-lived and sensitive: send them only to the authorization server, store them securely, and bind or rotate them."
+          ]
+        },
+        {
+          "title": "Token expiration",
+          "paragraphs": [
+            "Token expiration limits how long a leaked token is useful. Validate exp and nbf with only a small clock skew, and plan client renewal so expiry does not interrupt normal work."
+          ]
+        },
+        {
+          "title": "Token revocation",
+          "paragraphs": [
+            "Token revocation ends a token's validity before expiry. Opaque tokens can be rejected through introspection; self-contained JWTs need short lifetimes, a deny list, or session version checks."
+          ]
+        },
+        {
+          "title": "Token rotation",
+          "paragraphs": [
+            "Token rotation issues a new refresh token on each use and invalidates the previous one. Reuse of an old token signals possible theft and should revoke the whole token family."
+          ]
+        },
+        {
+          "title": "Symmetric and asymmetric signing",
+          "paragraphs": [
+            "Symmetric signing shares one secret for signing and verification, so every verifier can also mint tokens. Asymmetric signing keeps the private key with the issuer and publishes public keys, often through a JWKS endpoint."
+          ]
+        },
+        {
+          "title": "OAuth2 architecture",
+          "paragraphs": [
+            "OAuth2 is a delegated authorization framework involving a resource owner, client, authorization server, and resource server. It grants access to APIs; it does not by itself define user login."
+          ]
+        },
+        {
+          "title": "Authorization Code flow",
+          "paragraphs": [
+            "The Authorization Code flow redirects the user to the authorization server and exchanges a one-time code for tokens. Validate the redirect URI exactly and protect the request with state and PKCE."
+          ]
+        },
+        {
+          "title": "PKCE",
+          "paragraphs": [
+            "PKCE binds the code to a secret verifier by sending its hashed challenge first. An intercepted code is useless without the verifier; current guidance recommends it for all authorization code clients."
+          ]
+        },
+        {
+          "title": "Client Credentials flow",
+          "paragraphs": [
+            "Client Credentials issues a token to an application acting for itself, with no user. Use it for service jobs, scope each client narrowly, and protect and rotate its credentials."
+          ]
+        },
+        {
+          "title": "Resource Server",
+          "paragraphs": [
+            "A resource server is an API that accepts access tokens. In Spring Security it validates JWTs or introspects opaque tokens, maps claims to authorities, and still applies its own resource checks."
+          ]
+        },
+        {
+          "title": "Authorization Server",
+          "paragraphs": [
+            "The authorization server authenticates users and clients, records consent, and issues tokens and keys. Prefer a maintained product or Spring Authorization Server over a hand-built token endpoint."
+          ]
+        },
+        {
+          "title": "OAuth2 Client",
+          "paragraphs": [
+            "An OAuth2 client obtains and uses tokens on behalf of a user or itself. Spring's client support manages registrations, redirects, and authorized client storage."
+          ]
+        },
+        {
+          "title": "OpenID Connect",
+          "paragraphs": [
+            "OpenID Connect adds an identity layer to OAuth2 with an ID token, standard claims, and discovery. The ID token tells the client who signed in and should not be used as an API access token."
+          ]
+        },
+        {
+          "title": "Single Sign-On",
+          "paragraphs": [
+            "Single Sign-On lets one identity provider session serve several applications. It centralizes policy, but each application keeps its own session, so design logout and account removal explicitly."
+          ]
+        },
+        {
+          "title": "Keycloak integration",
+          "paragraphs": [
+            "Keycloak is an open-source identity provider supporting OAuth2, OpenID Connect, and SAML. Configure realm, clients, and roles, point Spring at the issuer URI, and map Keycloak role claims to authorities."
+          ]
+        },
+        {
+          "title": "Service-to-service authentication",
+          "paragraphs": [
+            "Service-to-service authentication proves which workload is calling. Options include client credentials, mutual TLS, and platform workload identity; avoid long-lived shared keys and still authorize each operation."
+          ]
+        },
+        {
+          "title": "Mutual TLS",
+          "paragraphs": [
+            "Mutual TLS makes both client and server present certificates. It authenticates the connection, but requires issuance, rotation, and revocation processes and does not replace per-request authorization."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "title": "Spring Boot 3.5 reference",
+      "href": "https://docs.spring.io/spring-boot/3.5/index.html"
+    }
+  ]
+}

@@ -77,7 +77,9 @@ export function useWebSocket() {
   return ctx;
 }
 
-const WS_URL = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:9500/ws";
+const WS_URL =
+  process.env.NEXT_PUBLIC_WS_URL ??
+  (process.env.NODE_ENV === "development" ? "ws://localhost:9500/ws" : "");
 
 function normalizeNotification(data: unknown): WsNotification {
   if (typeof data === "object" && data !== null) {
@@ -270,7 +272,7 @@ export default function WebSocketProvider({ children }: { children: ReactNode })
   // ─── STOMP connection ───
 
   useEffect(() => {
-    if (!isAuthenticated || !user) return;
+    if (!WS_URL || !isAuthenticated || !user) return;
 
     const token = typeof window !== "undefined"
       ? localStorage.getItem("lambrk_access_token")

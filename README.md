@@ -31,6 +31,34 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 
 ## Deploy on Vercel
 
+The public production defaults are in `.env.production`:
+
+```env
+NEXT_PUBLIC_API_URL=https://api.lambrk.com
+NEXT_PUBLIC_ADMIN_API_URL=https://api.lambrk.com
+NEXT_PUBLIC_WS_URL=
+```
+
+Set the same variables in the Vercel project's **Settings > Environment Variables**
+to override these defaults. Use the API origin without a trailing slash or `/api`
+suffix. Redeploy after changing them: Next.js includes `NEXT_PUBLIC_*` values in
+the browser bundle during the build. These variables are public; do not put
+database passwords, JWT secrets, or Firebase service account credentials in them.
+
+`.env.local` remains ignored and keeps the existing local development URLs. It
+also overrides `.env.production` when building on your computer, so set the
+desired values there or in the shell before making a local production build.
+
+The web app's public API services currently expect the Spring Boot API contracts.
+The Node.js API deployed at `api.lambrk.com` uses different routes and response
+formats; changing the URL alone does not make those services compatible. For
+example, registration uses `/api/auth/register` here and `/api/auth/signup` in
+the Node.js API. The admin client uses the Node.js `/api/admin` routes.
+
+Leave `NEXT_PUBLIC_WS_URL` empty for the current Node.js deployment, which does
+not provide the STOMP endpoint used by this web app. A blank value disables the
+WebSocket connection. Set a `wss://` URL only when a compatible endpoint exists.
+
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.

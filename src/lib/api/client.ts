@@ -1,6 +1,8 @@
 import type { ApiErrorResponse } from "./types/error";
 
-export const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9500";
+export const API_BASE = (
+  process.env.NEXT_PUBLIC_API_URL || "https://api.lambrk.com"
+).replace(/\/+$/, "");
 
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -27,7 +29,10 @@ export class ApiError extends Error {
   fieldErrors: Record<string, string> | null;
 
   constructor(response: ApiErrorResponse) {
-    const detail = response.detail || response.message || `HTTP ${response.status}`;
+    const serverError = typeof response.error === "string"
+      ? response.error
+      : response.error?.message;
+    const detail = response.detail || serverError || response.message || `HTTP ${response.status}`;
     super(detail);
     this.name = "ApiError";
     this.status = response.status;
@@ -38,13 +43,13 @@ export class ApiError extends Error {
 
 export async function fetchJson<T>(url: string, init?: RequestInit, retry = true): Promise<T> {
   const token = getToken();
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    ...((init?.headers as Record<string, string>) || {}),
-  };
+  const headers = new Headers(init?.headers);
+  if (!headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
 
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
+  if (token && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
   }
 
   try {
@@ -63,17 +68,26 @@ export async function fetchJson<T>(url: string, init?: RequestInit, retry = true
         }
       }
 
-      const errBody = await res.json().catch(() => ({ status: res.status, detail: res.statusText })) as ApiErrorResponse;
-      throw new ApiError(errBody);
+      const errBody = await res.json().catch(() => ({})) as Partial<ApiErrorResponse>;
+      throw new ApiError({ ...errBody, status: res.status });
     }
 
     // Handle empty responses (e.g. 204 No Content on DELETE)
-    const contentLength = res.headers.get("content-length");
-    if (res.status === 204 || contentLength === "0" || !contentLength) {
+    if (res.status === 204) {
       return undefined as T;
     }
 
-    return res.json();
+    const body = await res.text();
+    if (!body.trim()) return undefined as T;
+
+    try {
+      return JSON.parse(body) as T;
+    } catch {
+      throw new ApiError({
+        status: res.status,
+        detail: "The server returned an invalid response. Please try again later.",
+      });
+    }
   } catch (err) {
     if (err instanceof ApiError) throw err;
     if (err instanceof TypeError) {

@@ -23,7 +23,7 @@ interface AuthContextValue {
     email: string;
     password: string;
     displayName: string;
-  }) => Promise<void>;
+  }) => Promise<AuthResponse>;
   logout: () => void;
   refreshSession: () => Promise<boolean>;
 }
@@ -244,6 +244,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     }) => {
       const res = await apiRegister(data);
       persist(res);
+      return res;
     },
     [persist]
   );

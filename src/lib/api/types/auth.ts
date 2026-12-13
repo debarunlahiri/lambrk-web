@@ -1,4 +1,5 @@
 export interface AuthResponse {
+  recoveryToken?: string;
   accessToken: string;
   refreshToken: string;
   tokenType: string;

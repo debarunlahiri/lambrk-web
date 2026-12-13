@@ -49,11 +49,18 @@ database passwords, JWT secrets, or Firebase service account credentials in them
 also overrides `.env.production` when building on your computer, so set the
 desired values there or in the shell before making a local production build.
 
-The web app's public API services currently expect the Spring Boot API contracts.
-The Node.js API deployed at `api.lambrk.com` uses different routes and response
-formats; changing the URL alone does not make those services compatible. For
-example, registration uses `/api/auth/register` here and `/api/auth/signup` in
-the Node.js API. The admin client uses the Node.js `/api/admin` routes.
+Registration, login, and token refresh use the Node.js API. Registration accepts
+a chosen password at `/api/auth/register` and shows the account recovery token
+once before continuing. Login uses `/api/auth/login`; refresh sends JSON to
+`/api/auth/refresh-token`. The auth service maps the Node response envelope into
+the web session format. The admin client uses the Node.js `/api/admin` routes.
+
+Other public API services still expect Spring Boot routes and response formats
+and need migration before those features work with the Node.js API.
+
+The production site redirects `https://lambrk.com` to `https://www.lambrk.com`.
+The backend's `CORS_ORIGIN` must include both origins, separated by a comma:
+`https://lambrk.com,https://www.lambrk.com`.
 
 Leave `NEXT_PUBLIC_WS_URL` empty for the current Node.js deployment, which does
 not provide the STOMP endpoint used by this web app. A blank value disables the

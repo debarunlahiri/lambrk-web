@@ -6,4 +6,5 @@ export interface ApiErrorResponse {
   timestamp?: string;
   fieldErrors?: Record<string, string>;
   message?: string;
+  error?: string | { message?: string };
 }

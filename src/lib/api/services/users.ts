@@ -1,152 +1,87 @@
-import { API_BASE, fetchJson } from "../client";
-import type { FriendRequestResponse, PaginatedUsers, UpdateUserPrivacySettings, UpdateUserRequest, UserPrivacySettings, UserProfile } from "../types/user";
+import {
+  apiPath,
+  cursorPage,
+  nodeMutation,
+  nodeRequest,
+  pageResult,
+} from "../node";
+import { mapNodeUser } from "../adapters";
+import type { NodeUser } from "../node-types";
+import type { UpdateUserRequest, UserProfile } from "../types/user";
 
-export async function getUser(userId: string): Promise<UserProfile> {
-  return fetchJson<UserProfile>(`${API_BASE}/api/users/${userId}`);
+export async function getUserByUsername(username: string) {
+  const data = await nodeRequest<{ user: NodeUser }>(
+    `/api/users/${encodeURIComponent(username)}`,
+  );
+  return mapNodeUser(data.user);
 }
-
-export async function getUserByUsername(username: string): Promise<UserProfile> {
-  return fetchJson<UserProfile>(`${API_BASE}/api/users/username/${username}`);
+export async function getCurrentUser() {
+  const data = await nodeRequest<{ user: NodeUser }>("/api/auth/profile");
+  return getUserByUsername(data.user.username);
 }
-
-export async function getCurrentUser(): Promise<UserProfile> {
-  return fetchJson<UserProfile>(`${API_BASE}/api/users/me`);
+export async function updateUserProfile(data: UpdateUserRequest) {
+  const result = await nodeMutation<{ user: NodeUser }>(
+    "/api/users/me",
+    {
+      displayName: data.displayName,
+      bio: data.bio,
+      location: data.location,
+      website: data.website,
+    },
+    "PATCH",
+  );
+  return mapNodeUser(result.user);
 }
-
-export async function getUserPrivacySettings(): Promise<UserPrivacySettings> {
-  return fetchJson<UserPrivacySettings>(`${API_BASE}/api/users/me/privacy`);
-}
-
-export async function updateUserPrivacySettings(
-  data: UpdateUserPrivacySettings
-): Promise<UserPrivacySettings> {
-  return fetchJson<UserPrivacySettings>(`${API_BASE}/api/users/me/privacy`, {
+export async function uploadProfileImage(file: File, kind: "avatar" | "cover") {
+  const body = new FormData();
+  body.append("image", file);
+  const data = await nodeRequest<{ user: NodeUser }>(`/api/users/me/${kind}`, {
     method: "PUT",
-    body: JSON.stringify(data),
+    body,
   });
+  return mapNodeUser(data.user);
 }
-
-export async function listTopUsers(page = 0, size = 20): Promise<PaginatedUsers> {
-  return fetchJson<PaginatedUsers>(`${API_BASE}/api/users/top?page=${page}&size=${size}`);
+export async function findPlaces(query: string) {
+  const data = await nodeRequest<{
+    places: { id: string; description: string }[];
+  }>(apiPath("/api/places/autocomplete", { q: query }));
+  return data.places;
 }
-
-export async function searchActiveUsers(query: string, page = 0, size = 20): Promise<PaginatedUsers> {
-  return fetchJson<PaginatedUsers>(
-    `${API_BASE}/api/users/search?query=${encodeURIComponent(query)}&page=${page}&size=${size}`
+export async function followUser(id: string) {
+  await nodeMutation(`/api/users/${encodeURIComponent(id)}/follow`);
+}
+export async function unfollowUser(id: string) {
+  await nodeMutation(
+    `/api/users/${encodeURIComponent(id)}/follow`,
+    undefined,
+    "DELETE",
   );
 }
-
-function userPageUrl(path: string, page = 0, size = 20): string {
-  return `${API_BASE}${path}?page=${page}&size=${size}`;
-}
-
-export async function followUser(userId: string, source = "profile"): Promise<void> {
-  const qs = source ? `?source=${encodeURIComponent(source)}` : "";
-  await fetchJson<void>(`${API_BASE}/api/users/${userId}/follow${qs}`, {
-    method: "POST",
-  });
-}
-
-export async function unfollowUser(userId: string): Promise<void> {
-  await fetchJson<void>(`${API_BASE}/api/users/${userId}/follow`, {
-    method: "DELETE",
-  });
-}
-
-export async function listUserFollowers(userId: string, page = 0, size = 20): Promise<PaginatedUsers> {
-  return fetchJson<PaginatedUsers>(userPageUrl(`/api/users/${userId}/followers`, page, size));
-}
-
-export async function listUserFollowing(userId: string, page = 0, size = 20): Promise<PaginatedUsers> {
-  return fetchJson<PaginatedUsers>(userPageUrl(`/api/users/${userId}/following`, page, size));
-}
-
-export async function listUserFriends(userId: string, page = 0, size = 20): Promise<PaginatedUsers> {
-  return fetchJson<PaginatedUsers>(userPageUrl(`/api/users/${userId}/friends`, page, size));
-}
-
-export async function getUserSocialStats(userId: string): Promise<{
-  followerCount: number;
-  followingCount: number;
-  friendCount: number;
-}> {
-  return fetchJson(`${API_BASE}/api/users/${userId}/social-stats`);
-}
-
-export async function sendFriendRequest(
-  userId: string,
-  data: { source?: string; message?: string } = { source: "profile" }
-): Promise<FriendRequestResponse> {
-  return fetchJson<FriendRequestResponse>(`${API_BASE}/api/users/${userId}/friend-request`, {
-    method: "POST",
-    body: JSON.stringify({
-      source: data.source ?? "profile",
-      message: data.message,
-    }),
-  });
-}
-
-export async function acceptFriendRequest(userId: string): Promise<FriendRequestResponse> {
-  return fetchJson<FriendRequestResponse>(`${API_BASE}/api/users/${userId}/friend-request/accept`, {
-    method: "POST",
-  });
-}
-
-export async function declineFriendRequest(userId: string): Promise<FriendRequestResponse> {
-  return fetchJson<FriendRequestResponse>(`${API_BASE}/api/users/${userId}/friend-request/decline`, {
-    method: "POST",
-  });
-}
-
-export async function cancelFriendRequest(userId: string): Promise<void> {
-  await fetchJson<void>(`${API_BASE}/api/users/${userId}/friend-request`, {
-    method: "DELETE",
-  });
-}
-
-export async function removeFriend(userId: string): Promise<void> {
-  await fetchJson<void>(`${API_BASE}/api/users/${userId}/friend`, {
-    method: "DELETE",
-  });
-}
-
-export async function listIncomingFriendRequests(page = 0, size = 20): Promise<{
-  content: FriendRequestResponse[];
-  totalElements: number;
-  totalPages: number;
-  size: number;
-  number: number;
-  first: boolean;
-  last: boolean;
-  numberOfElements: number;
-  empty: boolean;
-}> {
-  return fetchJson(`${API_BASE}/api/users/me/friend-requests/incoming?page=${page}&size=${size}`);
-}
-
-export async function listOutgoingFriendRequests(page = 0, size = 20): Promise<{
-  content: FriendRequestResponse[];
-  totalElements: number;
-  totalPages: number;
-  size: number;
-  number: number;
-  first: boolean;
-  last: boolean;
-  numberOfElements: number;
-  empty: boolean;
-}> {
-  return fetchJson(`${API_BASE}/api/users/me/friend-requests/outgoing?page=${page}&size=${size}`);
-}
-
-export async function deleteUserAccount(userId: string): Promise<void> {
-  await fetchJson<void>(`${API_BASE}/api/users/${userId}`, {
-    method: "DELETE",
-  });
-}
-
-export async function updateUserProfile(data: UpdateUserRequest): Promise<UserProfile> {
-  return fetchJson<UserProfile>(`${API_BASE}/api/users/me`, {
-    method: "PUT",
-    body: JSON.stringify(data),
-  });
+export const listUserFollowers = (id: string, page = 0, size = 20) =>
+  cursorPage<NodeUser, UserProfile>(
+    `/api/users/${encodeURIComponent(id)}/followers`,
+    "users",
+    mapNodeUser,
+    page,
+    size,
+  );
+export const listUserFollowing = (id: string, page = 0, size = 20) =>
+  cursorPage<NodeUser, UserProfile>(
+    `/api/users/${encodeURIComponent(id)}/following`,
+    "users",
+    mapNodeUser,
+    page,
+    size,
+  );
+export async function searchActiveUsers(query: string, page = 0, size = 20) {
+  if (!query.trim()) return pageResult<UserProfile>([], page, size);
+  const data = await nodeRequest<{ users: NodeUser[] }>(
+    apiPath("/api/search", { q: query, type: "users" }),
+  );
+  return pageResult(
+    data.users.slice(page * size, (page + 1) * size).map(mapNodeUser),
+    page,
+    size,
+    data.users.length > (page + 1) * size,
+  );
 }

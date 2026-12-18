@@ -29,43 +29,45 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
+## API and Android parity
+
+The web app now uses the Lambrk Node API, matching the Android app's route and
+response contracts. See [web flows and setup](docs/WEB_APP_FLOWS.md) for Google
+sign-in configuration, feature coverage, browser limits, and static validation.
+
 ## Deploy on Vercel
 
-The public production defaults are in `.env.production`:
+Public production defaults are in `.env.production`. Vercel environment variables
+can override them:
 
 ```env
 NEXT_PUBLIC_API_URL=https://api.lambrk.com
 NEXT_PUBLIC_ADMIN_API_URL=https://api.lambrk.com
-NEXT_PUBLIC_WS_URL=
+NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID=593099810882-r8q074iqbogivo74n1gf4ug81pvrg80p.apps.googleusercontent.com
+NEXT_PUBLIC_FIREBASE_API_KEY=AIzaSyBOqRIW1kcwoGjEGS6cNG2lelOPbs6q1aY
 ```
 
-Set the same variables in the Vercel project's **Settings > Environment Variables**
-to override these defaults. Use the API origin without a trailing slash or `/api`
-suffix. Redeploy after changing them: Next.js includes `NEXT_PUBLIC_*` values in
-the browser bundle during the build. These variables are public; do not put
-database passwords, JWT secrets, or Firebase service account credentials in them.
+These are public browser settings. Keep database passwords, JWT secrets, and
+Firebase service account credentials on the backend. Redeploy Vercel after
+changing `NEXT_PUBLIC_*` values; Next.js embeds them during the build.
 
-`.env.local` remains ignored and keeps the existing local development URLs. It
-also overrides `.env.production` when building on your computer, so set the
-desired values there or in the shell before making a local production build.
+Use API origins without a trailing slash or `/api` suffix. Activity badges and
+chat use REST polling, matching the Node-backed Android app. No WebSocket URL is
+needed.
 
-Registration, login, and token refresh use the Node.js API. Registration accepts
-a chosen password at `/api/auth/register` and shows the account recovery token
-once before continuing. Login uses `/api/auth/login`; refresh sends JSON to
-`/api/auth/refresh-token`. The auth service maps the Node response envelope into
-the web session format. The admin client uses the Node.js `/api/admin` routes.
+For local development, copy `.env.example` to `.env.local`; the Node API defaults
+to `http://localhost:4400`. The local backend must allow your frontend origin
+(for example, `CORS_ORIGIN=http://localhost:3000`). `.env.local` overrides
+`.env.production` on your computer and remains ignored by Git.
 
-Other public API services still expect Spring Boot routes and response formats
-and need migration before those features work with the Node.js API.
+The production site redirects to `https://www.lambrk.com`. The production backend
+must allow both origins:
 
-The production site redirects `https://lambrk.com` to `https://www.lambrk.com`.
-The backend's `CORS_ORIGIN` must include both origins, separated by a comma:
-`https://lambrk.com,https://www.lambrk.com`.
+```env
+CORS_ORIGIN=https://lambrk.com,https://www.lambrk.com
+```
 
-Leave `NEXT_PUBLIC_WS_URL` empty for the current Node.js deployment, which does
-not provide the STOMP endpoint used by this web app. A blank value disables the
-WebSocket connection. Set a `wss://` URL only when a compatible endpoint exists.
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Google sign-in also needs both website origins in the Google OAuth web client's
+**Authorized JavaScript origins**, and `lambrk.com` / `www.lambrk.com` in Firebase
+Authentication's **Authorized domains**. See the linked setup guide before
+publishing Google sign-in.

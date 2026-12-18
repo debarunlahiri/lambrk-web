@@ -1,62 +1,74 @@
-import { API_BASE, fetchJson } from "../client";
-import type { Community, PaginatedCommunities } from "../types/community";
-
-export async function listCommunities(page = 0, size = 20): Promise<PaginatedCommunities> {
-  return fetchJson<PaginatedCommunities>(
-    `${API_BASE}/api/communities?page=${page}&size=${size}`
+import { apiPath, cursorPage, nodeMutation, nodeRequest } from "../node";
+import { mapNodeCommunity } from "../adapters";
+import type { NodeCommunity } from "../node-types";
+import type { Community } from "../types/community";
+export const listCommunities = (page = 0, size = 20) =>
+  cursorPage<NodeCommunity, Community>(
+    "/api/communities",
+    "communities",
+    mapNodeCommunity,
+    page,
+    size,
   );
-}
-
-export async function listTrendingCommunities(page = 0, size = 20): Promise<PaginatedCommunities> {
-  return fetchJson<PaginatedCommunities>(
-    `${API_BASE}/api/communities/trending?page=${page}&size=${size}`
+export const listTrendingCommunities = (page = 0, size = 20) =>
+  cursorPage<NodeCommunity, Community>(
+    apiPath("/api/communities", { sort: "popular" }),
+    "communities",
+    mapNodeCommunity,
+    page,
+    size,
   );
-}
-
-export async function searchCommunities(query: string, page = 0, size = 20): Promise<PaginatedCommunities> {
-  return fetchJson<PaginatedCommunities>(
-    `${API_BASE}/api/communities/search?query=${encodeURIComponent(query)}&page=${page}&size=${size}`
+export const searchCommunities = (query: string, page = 0, size = 20) =>
+  cursorPage<NodeCommunity, Community>(
+    apiPath("/api/communities", { search: query }),
+    "communities",
+    mapNodeCommunity,
+    page,
+    size,
   );
+export async function getCommunityByName(name: string) {
+  const result = await nodeRequest<{ community: NodeCommunity }>(
+    `/api/communities/${encodeURIComponent(name)}`,
+  );
+  return mapNodeCommunity(result.community);
 }
-
-export async function getCommunityById(id: string): Promise<Community> {
-  return fetchJson<Community>(`${API_BASE}/api/communities/${id}`);
+export async function getCommunityById(id: string) {
+  const list = await listCommunities(0, 100);
+  const found = list.content.find((community) => community.id === id);
+  if (!found) throw new Error("Community not found");
+  return getCommunityByName(found.name);
 }
-
-export async function getCommunityByName(name: string): Promise<Community> {
-  return fetchJson<Community>(`${API_BASE}/api/communities/r/${name}`);
-}
-
 export async function createCommunity(data: {
   name: string;
   title: string;
   description: string;
-  sidebarText: string;
   isPublic: boolean;
-  isRestricted: boolean;
-  isOver18: boolean;
-  categoryIds: string[];
-  iconImageUrl?: string;
-  headerImageUrl?: string;
-}): Promise<Community> {
-  return fetchJson<Community>(`${API_BASE}/api/communities`, {
-    method: "POST",
-    body: JSON.stringify(data),
-  });
+  [key: string]: unknown;
+}) {
+  const result = await nodeMutation<{ community: NodeCommunity }>(
+    "/api/communities",
+    {
+      name: data.name,
+      displayName: data.title,
+      description: data.description,
+      isPublic: data.isPublic,
+    },
+  );
+  return mapNodeCommunity(result.community);
 }
-
-export async function subscribeToCommunity(communityId: string): Promise<void> {
-  await fetchJson<void>(`${API_BASE}/api/communities/${communityId}/subscribe`, {
-    method: "POST",
-  });
+export async function subscribeToCommunity(id: string) {
+  await nodeMutation(`/api/communities/${encodeURIComponent(id)}/subscribe`);
 }
-
-export async function unsubscribeFromCommunity(communityId: string): Promise<void> {
-  await fetchJson<void>(`${API_BASE}/api/communities/${communityId}/unsubscribe`, {
-    method: "POST",
-  });
+export async function unsubscribeFromCommunity(id: string) {
+  await nodeMutation(`/api/communities/${encodeURIComponent(id)}/unsubscribe`);
 }
-
-export async function getUserSubscriptions(): Promise<Community[]> {
-  return fetchJson<Community[]>(`${API_BASE}/api/communities/user/subscriptions`);
+export async function getUserSubscriptions() {
+  const result: Community[] = [];
+  for (let page = 0; ; page += 1) {
+    const data = await listCommunities(page, 100);
+    result.push(
+      ...data.content.filter((community) => community.isUserSubscribed),
+    );
+    if (data.last) return result;
+  }
 }

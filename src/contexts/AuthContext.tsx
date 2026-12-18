@@ -2,284 +2,503 @@
 
 import {
   createContext,
-  useContext,
-  useState,
-  useEffect,
   useCallback,
+  useContext,
+  useEffect,
   useMemo,
   useRef,
+  useState,
   type ReactNode,
 } from "react";
-import { login as apiLogin, register as apiRegister, refreshToken as apiRefreshToken, ApiError, setUnauthorizedHandler, clearUnauthorizedHandler } from "@/lib/api";
-import type { AuthResponse } from "@/lib/api";
+import {
+  ApiError,
+  login as apiLogin,
+  register as apiRegister,
+  refreshToken as apiRefresh,
+  signInWithGoogleCredential,
+  recoverAccount as apiRecover,
+  revokeSession,
+  changePassword,
+  setUnauthorizedHandler,
+  clearUnauthorizedHandler,
+  type AuthResponse,
+  type RegisterRequest,
+} from "@/lib/api";
+import {
+  declineSave,
+  getSavedAccounts,
+  hasDeclinedSave,
+  updateSavedSession,
+  writeSavedAccounts,
+  type SavedAccount,
+} from "@/lib/accounts";
+import { resetPagination } from "@/lib/api/node";
+
+export interface AccountSetup {
+  username: string;
+  recoveryToken: string | null;
+  recoveryTokenQR: string | null;
+  generatedPassword: string | null;
+}
 
 interface AuthContextValue {
   user: AuthResponse["user"] | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  pendingSetup: AccountSetup | null;
+  savedAccounts: SavedAccount[];
+  showSavePrompt: boolean;
   login: (username: string, password: string) => Promise<void>;
-  register: (data: {
-    username: string;
-    email: string;
-    password: string;
-    displayName: string;
-  }) => Promise<AuthResponse>;
-  logout: () => void;
+  googleLogin: (credential: string) => Promise<void>;
+  register: (data: RegisterRequest) => Promise<AuthResponse>;
+  recover: (
+    username: string,
+    recoveryToken: string,
+    password: string,
+  ) => Promise<void>;
+  finishSetup: (password?: string) => Promise<void>;
+  logout: (forget?: boolean) => void;
   refreshSession: () => Promise<boolean>;
+  updateUser: (user: AuthResponse["user"]) => void;
+  saveAccount: () => void;
+  declineSaveAccount: () => void;
+  switchAccount: (id: string) => Promise<void>;
+  removeAccount: (id: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+let version = 0;
+let refreshInFlight: {
+  version: number;
+  promise: Promise<AuthResponse | null>;
+} | null = null;
 
 export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
-  return ctx;
+  const value = useContext(AuthContext);
+  if (!value) throw new Error("useAuth must be used within AuthProvider");
+  return value;
 }
 
-function getStoredAccessToken(): string | null {
+function readSession(): AuthResponse | null {
   if (typeof window === "undefined") return null;
-  return localStorage.getItem("lambrk_access_token");
-}
-
-function getStoredRefreshToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("lambrk_refresh_token");
-}
-
-function getStoredUser(): AuthResponse["user"] | null {
-  if (typeof window === "undefined") return null;
-  const stored = localStorage.getItem("lambrk_user");
-  if (!stored) return null;
   try {
-    return JSON.parse(stored);
+    const user = JSON.parse(localStorage.getItem("lambrk_user") || "null");
+    const accessToken = localStorage.getItem("lambrk_access_token");
+    const refreshToken = localStorage.getItem("lambrk_refresh_token");
+    if (!user?.id || !accessToken || !refreshToken) return null;
+    const expiresAt =
+      Number(localStorage.getItem("lambrk_token_expires_at")) || Date.now();
+    return {
+      user,
+      accessToken,
+      refreshToken,
+      tokenType: "Bearer",
+      expiresIn: Math.max(0, (expiresAt - Date.now()) / 1000),
+    };
   } catch {
     return null;
   }
 }
 
-function persistAuth(data: AuthResponse) {
-  localStorage.setItem("lambrk_access_token", data.accessToken);
-  localStorage.setItem("lambrk_refresh_token", data.refreshToken);
-  localStorage.setItem("lambrk_user", JSON.stringify(data.user));
-  localStorage.setItem("lambrk_token_expires_at", String(Date.now() + data.expiresIn * 1000));
+function storeSession(session: AuthResponse) {
+  localStorage.setItem("lambrk_access_token", session.accessToken);
+  localStorage.setItem("lambrk_refresh_token", session.refreshToken);
+  localStorage.setItem("lambrk_user", JSON.stringify(session.user));
+  localStorage.setItem(
+    "lambrk_token_expires_at",
+    String(Date.now() + session.expiresIn * 1000),
+  );
+  updateSavedSession(session);
 }
 
-function clearAuth() {
-  localStorage.removeItem("lambrk_access_token");
-  localStorage.removeItem("lambrk_refresh_token");
-  localStorage.removeItem("lambrk_user");
-  localStorage.removeItem("lambrk_token_expires_at");
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event("lambrk:logout"));
+function clearSession() {
+  for (const key of [
+    "lambrk_access_token",
+    "lambrk_refresh_token",
+    "lambrk_user",
+    "lambrk_token_expires_at",
+  ]) {
+    localStorage.removeItem(key);
   }
+  resetPagination();
+  window.dispatchEvent(new Event("lambrk:logout"));
 }
-
-// ─── Global token refresh coordination ───
-
-let globalRefreshPromise: Promise<AuthResponse | null> | null = null;
 
 async function performRefresh(): Promise<AuthResponse | null> {
-  if (globalRefreshPromise) return globalRefreshPromise;
-
-  const refresh = getStoredRefreshToken();
-  if (!refresh) {
-    clearAuth();
-    return null;
-  }
-
-  globalRefreshPromise = apiRefreshToken(refresh)
-    .then((data) => {
-      persistAuth(data);
-      return data;
-    })
-    .catch((err: unknown) => {
-      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-        clearAuth();
+  if (refreshInFlight?.version === version) return refreshInFlight.promise;
+  const session = readSession();
+  if (!session) return null;
+  const startedAt = version;
+  const promise = apiRefresh(session.refreshToken)
+    .then((next) => {
+      if (version !== startedAt) {
+        if (getSavedAccounts().some((row) => row.user.id === next.user.id))
+          updateSavedSession(next);
+        else
+          void revokeSession(next.accessToken, next.refreshToken).catch(
+            () => {},
+          );
+        return null;
       }
-      return null;
+      storeSession(next);
+      return next;
+    })
+    .catch((error: unknown) => {
+      if (
+        version === startedAt &&
+        error instanceof ApiError &&
+        [401, 403].includes(error.status)
+      ) {
+        clearSession();
+        const accounts = getSavedAccounts().map((row) =>
+          row.user.id === session.user.id
+            ? { ...row, refreshToken: null }
+            : row,
+        );
+        writeSavedAccounts(accounts);
+      }
+      throw error;
     })
     .finally(() => {
-      globalRefreshPromise = null;
+      if (refreshInFlight?.promise === promise) refreshInFlight = null;
     });
-
-  return globalRefreshPromise;
+  refreshInFlight = { version: startedAt, promise };
+  return promise;
 }
 
-export async function refreshSession(): Promise<AuthResponse | null> {
+export async function refreshSession() {
   return performRefresh();
 }
 
 export default function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthResponse["user"] | null>(null);
-  const [isLoading, setIsLoading] = useState(() => {
-    if (typeof window === "undefined") return false;
-    const accessToken = localStorage.getItem("lambrk_access_token");
-    const refresh = localStorage.getItem("lambrk_refresh_token");
-    // Only show loading if there are tokens to verify
-    return !!(accessToken || refresh);
-  });
-  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [session, setSession] = useState<AuthResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [pendingSetup, setPendingSetup] = useState<AccountSetup | null>(null);
+  const [savedAccounts, setSavedAccounts] = useState<SavedAccount[]>([]);
+  const [showSavePrompt, setShowSavePrompt] = useState(false);
+  const switching = useRef(false);
+  const authenticating = useRef(false);
+  const runAuth = useCallback(
+    async (operation: () => Promise<AuthResponse>) => {
+      if (authenticating.current)
+        throw new Error("Please wait for the current sign-in to finish.");
+      authenticating.current = true;
+      const startedAt = version;
+      try {
+        const next = await operation();
+        if (version !== startedAt) {
+          void revokeSession(next.accessToken, next.refreshToken).catch(
+            () => {},
+          );
+          throw new Error("Your session changed. Please sign in again.");
+        }
+        return next;
+      } finally {
+        authenticating.current = false;
+      }
+    },
+    [],
+  );
 
-  const clear = useCallback(() => {
-    clearAuth();
-    setUser(null);
+  const adopt = useCallback((next: AuthResponse) => {
+    const previous = readSession();
+    version += 1;
+    resetPagination();
+    if (
+      previous &&
+      previous.user.id !== next.user.id &&
+      !getSavedAccounts().some((row) => row.user.id === previous.user.id)
+    ) {
+      void revokeSession(previous.accessToken, previous.refreshToken).catch(
+        () => {},
+      );
+    }
+    const activeSession: AuthResponse = {
+      accessToken: next.accessToken,
+      refreshToken: next.refreshToken,
+      tokenType: next.tokenType,
+      expiresIn: next.expiresIn,
+      user: next.user,
+    };
+    storeSession(activeSession);
+    setSession(activeSession);
+    setPendingSetup(null);
     setIsLoading(false);
-    if (refreshTimerRef.current) {
-      clearTimeout(refreshTimerRef.current);
-      refreshTimerRef.current = null;
+    setShowSavePrompt(
+      !getSavedAccounts().some((row) => row.user.id === next.user.id) &&
+        !hasDeclinedSave(next.user.id),
+    );
+    window.dispatchEvent(new Event("lambrk:account-changed"));
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const syncAccounts = () => setSavedAccounts(getSavedAccounts());
+    const syncStorage = (event: StorageEvent) => {
+      if (event.key === "lambrk_saved_accounts") {
+        syncAccounts();
+        return;
+      }
+      if (
+        event.key &&
+        ![
+          "lambrk_access_token",
+          "lambrk_refresh_token",
+          "lambrk_user",
+          "lambrk_token_expires_at",
+        ].includes(event.key)
+      )
+        return;
+      version += 1;
+      resetPagination();
+      setSession(readSession());
+      setPendingSetup(null);
+      syncAccounts();
+    };
+    queueMicrotask(() => {
+      if (cancelled) return;
+      syncAccounts();
+      const stored = readSession();
+      setSession(stored);
+      setIsLoading(false);
+      if (stored) {
+        performRefresh()
+          .then((next) => {
+            if (!cancelled && next) setSession(next);
+          })
+          .catch(() => {
+            if (!cancelled) setSession(readSession());
+          });
+      }
+    });
+    window.addEventListener("lambrk:accounts", syncAccounts);
+    window.addEventListener("storage", syncStorage);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("lambrk:accounts", syncAccounts);
+      window.removeEventListener("storage", syncStorage);
+    };
+  }, []);
+
+  const refresh = useCallback(async () => {
+    try {
+      const next = await performRefresh();
+      if (next) setSession(next);
+      return !!next;
+    } catch {
+      setSession(readSession());
+      return false;
     }
   }, []);
 
-  const scheduleRefresh = useCallback(function scheduleNextRefresh(expiresIn: number) {
-    if (refreshTimerRef.current) {
-      clearTimeout(refreshTimerRef.current);
-    }
-    // Refresh at 80% of expiry time to be safe
-    const refreshAfter = Math.max(5000, expiresIn * 1000 * 0.8);
-    refreshTimerRef.current = setTimeout(async () => {
-      const data = await performRefresh();
-      if (data) {
-        setUser(data.user);
-        scheduleNextRefresh(data.expiresIn);
-      } else {
-        clear();
-      }
-    }, refreshAfter);
-  }, [clear]);
-
-  const persist = useCallback((data: AuthResponse) => {
-    persistAuth(data);
-    setUser(data.user);
-    setIsLoading(false);
-    scheduleRefresh(data.expiresIn);
-  }, [scheduleRefresh]);
-
-  // Initial auth check
   useEffect(() => {
+    setUnauthorizedHandler(refresh);
+    return clearUnauthorizedHandler;
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!session) return;
+    let timer: ReturnType<typeof setTimeout>;
     let cancelled = false;
-
-    const finish = () => {
-      if (!cancelled) setIsLoading(false);
+    const schedule = (seconds: number) => {
+      timer = setTimeout(
+        async () => {
+          const ok = await refresh();
+          if (!cancelled && !ok && readSession()) schedule(30);
+        },
+        Math.min(2_000_000_000, Math.max(5000, seconds * 800)),
+      );
     };
-
-    const accessToken = getStoredAccessToken();
-    const refresh = getStoredRefreshToken();
-    const storedUser = getStoredUser();
-
-    if (!accessToken && !refresh) {
-      // No tokens at all - definitely not authenticated
-      setUser(null);
-      finish();
-      return;
-    }
-
-    if (accessToken && storedUser) {
-      // Optimistic: assume valid while we verify in background
-      setUser(storedUser);
-      finish();
-    }
-
-    // Safety: always show UI after 2s even if refresh hangs
-    const safetyTimer = setTimeout(finish, 2000);
-
-    // Always try to refresh to get fresh tokens and verify validity
-    performRefresh()
-      .then((data) => {
-        if (cancelled) return;
-        if (data) {
-          setUser(data.user);
-          scheduleRefresh(data.expiresIn);
-        } else {
-          clear();
-        }
-      })
-      .catch(() => {
-        if (!cancelled) clear();
-      })
-      .finally(() => {
-        clearTimeout(safetyTimer);
-        finish();
-      });
-
+    schedule(session.expiresIn);
     return () => {
       cancelled = true;
-      clearTimeout(safetyTimer);
+      clearTimeout(timer);
     };
-  }, [clear, scheduleRefresh]);
-
-  // Register unauthorized handler for auto-refresh on 401s
-  useEffect(() => {
-    setUnauthorizedHandler(async () => {
-      const data = await performRefresh();
-      if (data) {
-        setUser(data.user);
-        scheduleRefresh(data.expiresIn);
-        return true;
-      }
-      clear();
-      return false;
-    });
-    return () => {
-      clearUnauthorizedHandler();
-      if (refreshTimerRef.current) {
-        clearTimeout(refreshTimerRef.current);
-      }
-    };
-  }, [clear, scheduleRefresh]);
+  }, [session, refresh]);
 
   const login = useCallback(
-    async (username: string, password: string) => {
-      const data = await apiLogin({ username, password });
-      persist(data);
-    },
-    [persist]
+    async (username: string, password: string) =>
+      adopt(
+        await runAuth(() => apiLogin({ username: username.trim(), password })),
+      ),
+    [adopt, runAuth],
   );
-
+  const googleLogin = useCallback(
+    async (credential: string) =>
+      adopt(await runAuth(() => signInWithGoogleCredential(credential))),
+    [adopt, runAuth],
+  );
   const register = useCallback(
-    async (data: {
-      username: string;
-      email: string;
-      password: string;
-      displayName: string;
-    }) => {
-      const res = await apiRegister(data);
-      persist(res);
-      return res;
+    async (data: RegisterRequest) => {
+      const next = await runAuth(() => apiRegister(data));
+      adopt(next);
+      setPendingSetup({
+        username: next.user.username,
+        recoveryToken: next.recoveryToken || null,
+        recoveryTokenQR: next.recoveryTokenQR?.startsWith(
+          "data:image/png;base64,",
+        )
+          ? next.recoveryTokenQR
+          : null,
+        generatedPassword: next.generatedPassword || null,
+      });
+      return next;
     },
-    [persist]
+    [adopt, runAuth],
   );
-
-  const logout = useCallback(() => {
-    clear();
-  }, [clear]);
-
-  const handleRefreshSession = useCallback(async (): Promise<boolean> => {
-    const data = await performRefresh();
-    if (data) {
-      setUser(data.user);
-      scheduleRefresh(data.expiresIn);
-      return true;
+  const recover = useCallback(
+    async (username: string, token: string, password: string) => {
+      const next = await runAuth(() =>
+        apiRecover(username.trim(), token.trim(), password),
+      );
+      adopt(next);
+      setPendingSetup({
+        username: next.user.username,
+        recoveryToken: next.recoveryToken || null,
+        recoveryTokenQR: next.recoveryTokenQR?.startsWith(
+          "data:image/png;base64,",
+        )
+          ? next.recoveryTokenQR
+          : null,
+        generatedPassword: null,
+      });
+    },
+    [adopt, runAuth],
+  );
+  const finishSetup = useCallback(
+    async (password?: string) => {
+      if (password && pendingSetup?.generatedPassword)
+        await changePassword(pendingSetup.generatedPassword, password);
+      setPendingSetup(null);
+    },
+    [pendingSetup],
+  );
+  const logout = useCallback((forget = false) => {
+    const current = readSession();
+    version += 1;
+    const saved =
+      current &&
+      getSavedAccounts().some((row) => row.user.id === current.user.id);
+    if (current && (forget || !saved)) {
+      void revokeSession(current.accessToken, current.refreshToken).catch(
+        () => {},
+      );
+      if (forget)
+        writeSavedAccounts(
+          getSavedAccounts().filter((row) => row.user.id !== current.user.id),
+        );
     }
-    clear();
-    return false;
-  }, [clear, scheduleRefresh]);
+    clearSession();
+    setSession(null);
+    setPendingSetup(null);
+    setShowSavePrompt(false);
+    window.google?.accounts?.id?.disableAutoSelect();
+  }, []);
+  const saveAccount = useCallback(() => {
+    const current = readSession();
+    if (!current) return;
+    const rows = getSavedAccounts().filter(
+      (row) => row.user.id !== current.user.id,
+    );
+    writeSavedAccounts([
+      ...rows,
+      {
+        user: current.user,
+        accessToken: current.accessToken,
+        refreshToken: current.refreshToken,
+      },
+    ]);
+    setShowSavePrompt(false);
+  }, []);
+  const declineSaveAccount = useCallback(() => {
+    if (session) declineSave(session.user.id);
+    setShowSavePrompt(false);
+  }, [session]);
+  const switchAccount = useCallback(
+    async (id: string) => {
+      if (switching.current || readSession()?.user.id === id) return;
+      const saved = getSavedAccounts().find((row) => row.user.id === id);
+      if (!saved?.refreshToken)
+        throw new Error("That saved login has expired. Sign in again.");
+      switching.current = true;
+      try {
+        const next = await runAuth(() => apiRefresh(saved.refreshToken!));
+        updateSavedSession(next);
+        adopt(next);
+      } catch (error) {
+        if (error instanceof ApiError && [401, 403].includes(error.status)) {
+          writeSavedAccounts(
+            getSavedAccounts().map((row) =>
+              row.user.id === id ? { ...row, refreshToken: null } : row,
+            ),
+          );
+        }
+        throw error;
+      } finally {
+        switching.current = false;
+      }
+    },
+    [adopt, runAuth],
+  );
+  const removeAccount = useCallback(async (id: string) => {
+    const saved = getSavedAccounts().find((row) => row.user.id === id);
+    writeSavedAccounts(getSavedAccounts().filter((row) => row.user.id !== id));
+    declineSave(id);
+    if (saved?.refreshToken && readSession()?.user.id !== id) {
+      await revokeSession(saved.accessToken, saved.refreshToken).catch(
+        () => {},
+      );
+    }
+  }, []);
+  const updateUser = useCallback((user: AuthResponse["user"]) => {
+    const current = readSession();
+    if (!current || current.user.id !== user.id) return;
+    const next = { ...current, user };
+    storeSession(next);
+    setSession(next);
+  }, []);
 
-  const value = useMemo(
+  const value = useMemo<AuthContextValue>(
     () => ({
-      user,
+      user: session?.user || null,
       isLoading,
-      isAuthenticated: !!user,
+      isAuthenticated: !!session,
+      pendingSetup,
+      savedAccounts,
+      showSavePrompt: showSavePrompt && !pendingSetup,
       login,
+      googleLogin,
       register,
+      recover,
+      finishSetup,
       logout,
-      refreshSession: handleRefreshSession,
+      refreshSession: refresh,
+      updateUser,
+      saveAccount,
+      declineSaveAccount,
+      switchAccount,
+      removeAccount,
     }),
-    [user, isLoading, login, register, logout, handleRefreshSession]
+    [
+      session,
+      isLoading,
+      pendingSetup,
+      savedAccounts,
+      showSavePrompt,
+      login,
+      googleLogin,
+      register,
+      recover,
+      finishSetup,
+      logout,
+      refresh,
+      updateUser,
+      saveAccount,
+      declineSaveAccount,
+      switchAccount,
+      removeAccount,
+    ],
   );
 
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

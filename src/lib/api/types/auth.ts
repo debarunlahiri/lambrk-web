@@ -1,5 +1,8 @@
 export interface AuthResponse {
   recoveryToken?: string;
+  recoveryTokenQR?: string;
+  generatedPassword?: string;
+  isNewUser?: boolean;
   accessToken: string;
   refreshToken: string;
   tokenType: string;
@@ -25,9 +28,10 @@ export interface AuthResponse {
 }
 
 export interface RegisterRequest {
+  bio?: string;
   username: string;
-  email: string;
-  password: string;
+  email?: string;
+  password?: string;
   displayName: string;
 }
 

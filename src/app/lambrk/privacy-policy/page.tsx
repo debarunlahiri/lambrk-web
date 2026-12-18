@@ -1,0 +1,303 @@
+import { ShieldCheck } from "lucide-react";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Lambrk Privacy Policy | Lambrk",
+  description:
+    "Learn what the Lambrk app collects, how posts, messages, location, notifications and optional AI features use your information, and the choices you have.",
+};
+
+const linkClass = "font-medium underline underline-offset-4";
+const listClass = "mt-3 list-disc space-y-1.5 pl-5";
+
+export default function LambrkPrivacyPolicyPage() {
+  return (
+    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 sm:py-14">
+      <article className="rounded-2xl border border-border bg-card px-5 py-7 sm:px-10 sm:py-10">
+        <header className="border-b border-border pb-7">
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            <ShieldCheck aria-hidden="true" className="size-5" />
+            Lambrk for Android
+          </div>
+          <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
+            Lambrk Privacy Policy
+          </h1>
+          <p className="mt-3 text-sm">
+            Last updated <time dateTime="2026-12-18">December 18, 2026</time>
+          </p>
+          <p className="mt-4 leading-relaxed">
+            This policy applies to the Lambrk Android app (com.lambrk.android)
+            and the Lambrk service behind it. Lambrk lets you share posts,
+            photos, videos and stories, join communities, and send messages. It
+            explains what we collect, why, who we share it with, and the
+            choices you have.
+          </p>
+        </header>
+
+        <div className="mt-7 space-y-8 leading-relaxed [&_h2]:mb-2 [&_h2]:text-xl [&_h2]:font-semibold [&_p+p]:mt-3">
+          <section aria-labelledby="summary">
+            <h2 id="summary">Summary</h2>
+            <ul className={listClass}>
+              <li>
+                You need an account with a verified email address. We store the
+                content you create and the messages you send so the service can
+                work.
+              </li>
+              <li>
+                Camera, microphone, location and notifications are optional and
+                used only for the feature you choose.
+              </li>
+              <li>
+                Lambrk does not read your phone contacts, does not sell your
+                personal information, and does not use advertising trackers.
+              </li>
+              <li>
+                AI features are optional and each one can be turned off in
+                Settings. When one is on, only the text it needs is sent to an
+                AI service provider.
+              </li>
+              <li>
+                Your data is stored on servers we run. Passwords are stored
+                only as a one-way hash.
+              </li>
+            </ul>
+          </section>
+
+          <section aria-labelledby="collect">
+            <h2 id="collect">Information we collect</h2>
+            <p>
+              <strong>Account details.</strong> Your username, email address,
+              password (stored only as a hash), and optional display name,
+              bio and profile photo. If you sign in with Google, we receive
+              your name, email address and profile photo from Google through
+              Firebase Authentication. We email you a six-digit code to verify
+              your address. Sign-ups that are not verified within a day
+              are deleted automatically.
+            </p>
+            <p>
+              <strong>Content you create.</strong> Posts, captions, photos,
+              videos, GIFs, stories, comments, votes, bookmarks, community
+              memberships, who you follow, and your reports and feedback.
+            </p>
+            <p>
+              <strong>Messages.</strong> One-to-one and group messages, photos,
+              videos, GIFs, files, replies, reactions, and a location if you
+              choose to send one. Messages are stored on our servers so they
+              can be delivered and shown on your devices.
+            </p>
+            <p>
+              <strong>Camera and microphone.</strong> Used inside the app only
+              when you capture a story, photo or video. The app does not
+              record in the background.
+            </p>
+            <p>
+              <strong>Location.</strong> Used only when you share a location
+              in a chat or search for a place. The app asks first, and you can
+              refuse or turn it off in your phone settings. While a live
+              location is being shared the app shows an ongoing notification.
+              Place suggestions are looked up through Google.
+            </p>
+            <p>
+              <strong>Device and usage details.</strong> Your IP address, a
+              push notification token for your device, when you were last
+              online, and server logs such as requests and errors. Your online
+              status and last seen time can be seen by people you chat with.
+            </p>
+            <p>
+              <strong>Links.</strong> When a message or post contains a web
+              link, our server opens that link to create a preview with its
+              title, description and picture.
+            </p>
+          </section>
+
+          <section aria-labelledby="use">
+            <h2 id="use">How we use it</h2>
+            <ul className={listClass}>
+              <li>To create your account, sign you in and keep it secure.</li>
+              <li>
+                To show your posts and profile to others, deliver messages, and
+                send notifications you have not turned off.
+              </li>
+              <li>
+                To show feeds, search results and suggestions, and to keep the
+                service running and fix problems.
+              </li>
+              <li>
+                To keep Lambrk safe: detect spam, scams and abuse, and review
+                reports.
+              </li>
+              <li>To answer your questions and requests.</li>
+            </ul>
+          </section>
+
+          <section aria-labelledby="ai">
+            <h2 id="ai">AI features</h2>
+            <p>
+              AI features are optional. You can turn each one on or off in
+              Settings, under AI features. When a feature is off, nothing for
+              that feature is sent.
+            </p>
+            <ul className={listClass}>
+              <li>
+                <strong>Suggested replies.</strong> The text of a message you
+                received, with a few earlier messages from that chat, is sent
+                to an AI service to write short replies. You get 200 AI
+                credits a month and each set of replies uses one. When they
+                run out, or the feature is off, the app writes simple replies
+                on your phone without AI.
+              </li>
+              <li>
+                <strong>Post summaries.</strong> The text of a long post is
+                sent when you tap Summarize.
+              </li>
+              <li>
+                <strong>Chat catch-up.</strong> The unread messages from other
+                people in a chat are sent when you tap “What did I miss?”.
+              </li>
+              <li>
+                <strong>Smarter search and community suggestions.</strong> Text
+                of public posts and communities, and what you type in search,
+                is turned into a numeric representation so that results can
+                match meaning. We keep these representations on our servers.
+                Suggestions also use the posts you read, like and write.
+              </li>
+            </ul>
+            <p>
+              Lambrk does not use your content to train its own AI models. The
+              AI service provider processes the text we send to return a
+              result. Today that provider is Google (the Gemini API), and its
+              own terms and privacy policy apply to that processing. If we
+              change providers we will update this page.
+            </p>
+          </section>
+
+          <section aria-labelledby="safety">
+            <h2 id="safety">Safety and moderation</h2>
+            <p>
+              We use automatic checks and reports from people to find spam,
+              scams, harassment and other content that breaks our rules. These
+              checks look at text and at images in posts, comments, stories and
+              messages, and some of that text and imagery may be analysed by
+              the AI service described above. Nothing is removed
+              automatically. Flagged items are reviewed by a person at Lambrk,
+              who may remove content or restrict an account. Reports you make
+              are kept so we can act on them.
+            </p>
+          </section>
+
+          <section aria-labelledby="sharing">
+            <h2 id="sharing">Who can see your information</h2>
+            <p>
+              Public posts and your profile can be seen by other people using
+              Lambrk. If you make your account private, only people you approve
+              can follow you and see your posts. You can also hide your follower
+              counts and lists and choose who can message you. Messages are
+              visible to the people in that chat.
+            </p>
+          </section>
+
+          <section aria-labelledby="providers">
+            <h2 id="providers">Service providers</h2>
+            <p>We share information only with the services that run Lambrk:</p>
+            <ul className={listClass}>
+              <li>
+                Amazon Web Services (Lightsail, India) to host our servers and
+                database.
+              </li>
+              <li>
+                Google Firebase for sign-in with Google and for push
+                notifications.
+              </li>
+              <li>Google Places for place suggestions.</li>
+              <li>An email service to send verification codes.</li>
+              <li>An AI service provider for the features described above.</li>
+            </ul>
+            <p>
+              We may also disclose information if the law requires it or to
+              protect people from harm. We do not sell your personal
+              information.
+            </p>
+          </section>
+
+          <section aria-labelledby="security">
+            <h2 id="security">Security</h2>
+            <p>
+              Data is sent over encrypted connections. Passwords are stored as
+              one-way hashes and sign-in sessions use short-lived tokens. No
+              system is perfectly secure, so please choose a strong password
+              and keep it private.
+            </p>
+          </section>
+
+          <section aria-labelledby="choices">
+            <h2 id="choices">Your choices and rights</h2>
+            <ul className={listClass}>
+              <li>
+                Edit your profile, change your username, and delete your own
+                posts, comments, stories and messages in the app.
+              </li>
+              <li>
+                Set your account to private, hide follower lists, and block,
+                mute or report other people.
+              </li>
+              <li>
+                Turn off any AI feature in Settings, and turn off notifications,
+                camera, microphone or location in your phone settings.
+              </li>
+              <li>
+                To access, correct or delete your account and the data tied to
+                it, email us at the address below and we will respond. Deleting
+                an account is not yet available inside the app.
+              </li>
+            </ul>
+            <p>
+              Depending on where you live, you may also have legal rights
+              regarding personal data, such as access, correction, deletion,
+              or objection.
+            </p>
+          </section>
+
+          <section aria-labelledby="retention">
+            <h2 id="retention">How long we keep it</h2>
+            <p>
+              We keep your information while your account exists. When content
+              or an account is deleted we remove it from the service, though
+              copies may remain for a limited time in backups and logs. We may
+              keep limited records where needed to handle abuse, resolve disputes or
+              meet legal duties.
+            </p>
+          </section>
+
+          <section aria-labelledby="children">
+            <h2 id="children">Children</h2>
+            <p>
+              Lambrk is not directed to children under 13 and we do not
+              knowingly collect personal information from them. If you believe
+              a child has given us information, contact us and we will delete
+              it.
+            </p>
+          </section>
+
+          <section aria-labelledby="contact">
+            <h2 id="contact">Contact</h2>
+            <p>
+              For privacy questions or requests about Lambrk, email us at{" "}
+              <a className={linkClass} href="mailto:contact@lambrk.com">
+                contact@lambrk.com
+              </a>
+              .
+            </p>
+          </section>
+
+          <section aria-labelledby="updates">
+            <h2 id="updates">Changes to this policy</h2>
+            <p>
+              If Lambrk’s data practices change, the revised policy will be
+              published on this page with an updated date.
+            </p>
+          </section>
+        </div>
+      </article>
+    </main>
+  );
+}

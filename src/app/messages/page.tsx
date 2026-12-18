@@ -1,897 +1,1329 @@
 "use client";
 
 import {
-  useState,
-  useEffect,
-  useCallback,
-  useRef,
   Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
   type FormEvent,
-  type KeyboardEvent,
 } from "react";
-import { useSearchParams } from "next/navigation";
-import { useAuth } from "@/contexts/AuthContext";
-import { useWebSocket } from "@/contexts/WebSocketContext";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
-  getConversations,
-  getMessages,
-  openConversation,
-  deleteMessage,
-  getUnreadMessageCount,
-  type ConversationResponse,
-  type ChatMessageResponse,
-} from "@/lib/api";
-import {
+  ArrowLeft,
+  BellOff,
+  CheckCheck,
+  FilePlus2,
+  Forward,
+  Info,
+  Loader2,
+  MapPin,
   MessageCircle,
-  Search,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Reply,
   Send,
   Trash2,
-  Check,
-  CheckCheck,
-  MoreVertical,
-  ChevronLeft,
+  Users,
   X,
 } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+import { useActivity } from "@/contexts/WebSocketContext";
+import {
+  clearChat,
+  deleteChatMessage,
+  editChatMessage,
+  forwardChatMessage,
+  getChatMedia,
+  getChatMessages,
+  getChatPeople,
+  getConversation,
+  getInbox,
+  hideChatMessage,
+  leaveGroup,
+  muteChat,
+  reactChatMessage,
+  readChat,
+  sendChatAttachment,
+  sendChatText,
+  setChatTyping,
+  shareChatLocation,
+  startDirect,
+  startGroup,
+  stopLiveLocation,
+  updateLiveLocation,
+  type ChatConversation,
+  type ChatMessage,
+  type ChatPerson,
+} from "@/lib/api";
+import ChatAttachment from "@/components/ChatAttachment";
+import Modal from "@/components/Modal";
 
-// ─── helpers ───
-
-function formatTime(iso: string) {
-  const d = new Date(iso);
-  const now = new Date();
-  const diff = now.getTime() - d.getTime();
-
-  if (diff < 60_000) return "now";
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}m`;
-  if (diff < 86_400_000) return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-
-  const dayDiff = Math.floor(diff / 86_400_000);
-  if (dayDiff === 1) return "Yesterday";
-  if (dayDiff < 7) return d.toLocaleDateString([], { weekday: "short" });
-  return d.toLocaleDateString([], { month: "short", day: "numeric" });
+function conversationTitle(chat: ChatConversation, me?: string) {
+  return chat.isGroup
+    ? chat.title || "Group chat"
+    : chat.members.find((member) => member.id !== me)?.displayName ||
+        chat.members.find((member) => member.id !== me)?.username ||
+        "Conversation";
 }
 
-function getInitials(name: string) {
-  return name
-    .split(/[\s._-]+/)
-    .filter(Boolean)
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-}
-
-// ─── Avatar ───
-
-function Avatar({ username, avatarUrl, size = "md" }: { username: string; avatarUrl?: string | null; size?: "sm" | "md" | "lg" }) {
-  const sz = size === "sm" ? "h-8 w-8 text-[10px]" : size === "lg" ? "h-12 w-12 text-sm" : "h-10 w-10 text-xs";
+function MessagesScreen() {
+  const { user } = useAuth();
+  const params = useSearchParams();
+  const router = useRouter();
+  const [inbox, setInbox] = useState<ChatConversation[]>([]);
+  const [selected, setSelected] = useState<ChatConversation | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const conversationId = params.get("conversation");
+  const to = params.get("to") || params.get("user");
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    let busy = false;
+    const abort = new AbortController();
+    const poll = async () => {
+      if (document.hidden || busy) return;
+      busy = true;
+      try {
+        const rows = await getInbox(abort.signal);
+        if (active) {
+          setInbox(rows);
+          setSelected(
+            (current) => rows.find((row) => row.id === current?.id) || current,
+          );
+          setError("");
+        }
+      } catch (failure) {
+        if (active)
+          setError(
+            failure instanceof Error
+              ? failure.message
+              : "Could not load messages.",
+          );
+      } finally {
+        busy = false;
+        if (active) setLoading(false);
+      }
+    };
+    void poll();
+    const timer = setInterval(() => {
+      void poll();
+    }, 10000);
+    document.addEventListener("visibilitychange", poll);
+    return () => {
+      active = false;
+      abort.abort();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", poll);
+    };
+  }, [user]);
+  useEffect(() => {
+    if (!user || (!conversationId && !to)) return;
+    let cancelled = false;
+    const request = conversationId
+      ? getConversation(conversationId)
+      : startDirect(to!);
+    request
+      .then((chat) => {
+        if (cancelled) return;
+        setSelected(chat);
+        setInbox((rows) => [chat, ...rows.filter((row) => row.id !== chat.id)]);
+        if (!conversationId)
+          router.replace(`/messages?conversation=${chat.id}`, {
+            scroll: false,
+          });
+      })
+      .catch((failure: unknown) => {
+        if (!cancelled)
+          setError(
+            failure instanceof Error
+              ? failure.message
+              : "Could not open this conversation.",
+          );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [conversationId, to, user, router]);
+  const select = (chat: ChatConversation) => {
+    setSelected(chat);
+    router.replace(`/messages?conversation=${chat.id}`, { scroll: false });
+  };
+  const close = () => {
+    setSelected(null);
+    router.replace("/messages", { scroll: false });
+  };
   return (
-    <div className={`${sz} relative flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-accent to-accent-2 font-bold text-white shadow-sm ring-2 ring-background`}>
-      {avatarUrl ? (
-        <img src={avatarUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+    <div className="flex h-[calc(100dvh-8rem)] min-h-96 overflow-hidden rounded-3xl border border-border bg-card">
+      <aside
+        className={`${selected ? "hidden md:flex" : "flex"} w-full shrink-0 flex-col md:w-64 md:border-r md:border-border`}
+      >
+        <header className="flex items-center justify-between border-b border-border p-4">
+          <h1 className="text-xl font-black">Messages</h1>
+          <button
+            onClick={() => setCreating(true)}
+            aria-label="New chat"
+            className="rounded-full p-2 hover:bg-surface"
+          >
+            <Plus size={20} />
+          </button>
+        </header>
+        {error && (
+          <p role="alert" className="p-4 text-xs text-red-500">
+            {error}
+          </p>
+        )}
+        <div className="flex-1 overflow-y-auto">
+          {loading && (
+            <Loader2 className="mx-auto my-8 animate-spin text-muted" />
+          )}
+          {!loading && !inbox.length && (
+            <p className="p-6 text-sm text-muted">
+              Start a conversation with someone you follow.
+            </p>
+          )}
+          {inbox.map((chat) => (
+            <button
+              key={chat.id}
+              onClick={() => select(chat)}
+              className={`flex w-full items-center gap-3 border-b border-border p-4 text-left ${chat.id === selected?.id ? "bg-accent/10" : "hover:bg-surface"}`}
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface text-accent">
+                {chat.isGroup ? (
+                  <Users size={20} />
+                ) : (
+                  <MessageCircle size={20} />
+                )}
+              </span>
+              <span className="min-w-0 flex-1">
+                <strong className="block truncate text-sm">
+                  {conversationTitle(chat, user?.id)}
+                </strong>
+                <span className="mt-1 block truncate text-xs text-muted">
+                  {chat.lastMessage || "Start chatting"}
+                </span>
+              </span>
+              {chat.muted ? (
+                <BellOff size={14} className="text-muted" />
+              ) : (
+                chat.unreadCount > 0 && (
+                  <span className="rounded-full bg-accent px-2 py-1 text-xs font-bold text-white">
+                    {chat.unreadCount}
+                  </span>
+                )
+              )}
+            </button>
+          ))}
+        </div>
+      </aside>
+      {selected ? (
+        <ChatWindow
+          key={selected.id}
+          chat={selected}
+          inbox={inbox}
+          onBack={close}
+          onChanged={(chat) => {
+            setSelected(chat);
+            setInbox((rows) => [
+              chat,
+              ...rows.filter((row) => row.id !== chat.id),
+            ]);
+          }}
+          onLeft={() => {
+            setInbox((rows) => rows.filter((row) => row.id !== selected.id));
+            close();
+          }}
+        />
       ) : (
-        getInitials(username)
+        <div className="hidden flex-1 flex-col items-center justify-center gap-4 p-8 text-center text-muted md:flex">
+          <MessageCircle size={40} />
+          <p>Choose a chat or start a new one.</p>
+          <button onClick={() => setCreating(true)} className="primary-button">
+            New chat
+          </button>
+        </div>
+      )}
+      {creating && (
+        <NewChat
+          onClose={() => setCreating(false)}
+          onCreated={(chat) => {
+            setCreating(false);
+            select(chat);
+          }}
+        />
       )}
     </div>
   );
 }
 
-// ─── Conversation item ───
-
-function ConversationItem({
-  conv,
-  isActive,
-  onClick,
+function NewChat({
+  onClose,
+  onCreated,
 }: {
-  conv: ConversationResponse;
-  isActive: boolean;
-  onClick: () => void;
+  onClose: () => void;
+  onCreated: (chat: ChatConversation) => void;
 }) {
-  const isOwn = conv.lastMessageSenderId !== null && conv.lastMessage !== null
-    ? conv.lastMessageSenderId === conv.otherParticipantId
-      ? false
-      : true
-    : false;
-
-  return (
-    <button
-      id={`conv-${conv.conversationId}`}
-      onClick={onClick}
-      className={`flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition-all ${
-        isActive
-          ? "bg-accent/15 ring-1 ring-accent/30"
-          : "hover:bg-white/5"
-      }`}
-    >
-      <div className="relative">
-        <Avatar username={conv.otherParticipantUsername} />
-        {conv.unreadCount > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-[9px] font-black text-white ring-2 ring-black">
-            {conv.unreadCount > 9 ? "9+" : conv.unreadCount}
-          </span>
-        )}
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline justify-between gap-1">
-          <p className={`truncate text-sm font-semibold ${isActive ? "text-white" : "text-white/90"}`}>
-            {conv.otherParticipantUsername}
-          </p>
-          {conv.lastMessageAt && (
-            <span className="shrink-0 text-[10px] text-white/40">
-              {formatTime(conv.lastMessageAt)}
-            </span>
-          )}
-        </div>
-        {conv.lastMessage && (
-          <p className={`truncate text-xs ${conv.unreadCount > 0 ? "font-semibold text-white/80" : "text-white/40"}`}>
-            {!isOwn && conv.lastMessage}
-            {isOwn && `You: ${conv.lastMessage}`}
-          </p>
-        )}
-        {!conv.lastMessage && (
-          <p className="text-xs text-white/25 italic">No messages yet</p>
-        )}
-      </div>
-    </button>
-  );
-}
-
-// ─── Message bubble ───
-
-function MessageBubble({
-  msg,
-  isOwn,
-  showAvatar,
-  onDelete,
-}: {
-  msg: ChatMessageResponse;
-  isOwn: boolean;
-  showAvatar: boolean;
-  onDelete?: (id: string) => void;
-}) {
-  const [showMenu, setShowMenu] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-
+  const [query, setQuery] = useState("");
+  const [people, setPeople] = useState<ChatPerson[]>([]);
+  const [group, setGroup] = useState(false);
+  const [title, setTitle] = useState("");
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   useEffect(() => {
-    if (!showMenu) return;
-    const handler = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setShowMenu(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [showMenu]);
-
-  if (msg.isDeleted) {
-    return (
-      <div className={`flex ${isOwn ? "justify-end" : "justify-start"}`}>
-        <span className="rounded-2xl bg-white/5 px-4 py-2 text-xs italic text-white/30 ring-1 ring-white/10">
-          Message deleted
-        </span>
-      </div>
-    );
-  }
-
-  return (
-    <div className={`group flex items-start gap-2 ${isOwn ? "flex-row-reverse" : ""}`}>
-      {/* Avatar spacer / avatar */}
-      <div className="h-8 w-8 shrink-0">
-        {!isOwn && showAvatar && (
-          <Avatar username={msg.senderUsername} avatarUrl={msg.senderAvatarUrl} size="sm" />
-        )}
-      </div>
-
-      {/* Bubble */}
-      <div className={`relative max-w-[72%] ${isOwn ? "items-end" : "items-start"} flex flex-col gap-1`}>
-        <div
-          className={`relative rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-            isOwn
-              ? "rounded-tr-sm bg-accent text-white"
-              : "rounded-tl-sm bg-white/10 text-white/90"
-          }`}
-        >
-          {msg.content}
-
-          {/* Context menu button */}
-          {isOwn && onDelete && (
-            <button
-              id={`msg-menu-${msg.id}`}
-              onClick={() => setShowMenu((v) => !v)}
-              className="absolute -left-8 top-1/2 -translate-y-1/2 hidden h-7 w-7 items-center justify-center rounded-full bg-white/10 text-white/50 opacity-0 transition-opacity group-hover:flex group-hover:opacity-100 hover:bg-white/20 hover:text-white"
-            >
-              <MoreVertical size={14} />
-            </button>
-          )}
-
-          {/* Dropdown menu */}
-          {showMenu && (
-            <div
-              ref={menuRef}
-              className="absolute bottom-full left-0 mb-1 z-50 w-40 overflow-hidden rounded-2xl bg-black/90 shadow-2xl ring-1 ring-white/10 backdrop-blur-xl"
-            >
-              <button
-                onClick={() => {
-                  setShowMenu(false);
-                  onDelete?.(msg.id);
-                }}
-                className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-red-400 transition-colors hover:bg-red-500/10"
-              >
-                <Trash2 size={14} />
-                Delete
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Timestamp + read receipt */}
-        <div className={`flex items-center gap-1 px-1 ${isOwn ? "flex-row-reverse" : ""}`}>
-          <span className="text-[10px] text-white/30">{formatTime(msg.createdAt)}</span>
-          {isOwn && (
-            msg.isRead
-              ? <CheckCheck size={11} className="text-accent/70" />
-              : <Check size={11} className="text-white/30" />
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── Typing indicator ───
-
-function TypingDots({ username }: { username: string }) {
-  return (
-    <div className="flex items-end gap-2">
-      <div className="w-8 shrink-0" />
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2 rounded-2xl rounded-tl-sm bg-white/10 px-4 py-3">
-          <span className="flex gap-1">
-            {[0, 1, 2].map((i) => (
-              <span
-                key={i}
-                className="h-1.5 w-1.5 rounded-full bg-white/40 animate-bounce"
-                style={{ animationDelay: `${i * 150}ms` }}
-              />
-            ))}
-          </span>
-        </div>
-        <span className="px-1 text-[10px] text-white/30">{username} is typing…</span>
-      </div>
-    </div>
-  );
-}
-
-// ─── Main Messages Page ───
-
-function MessagesPageContent() {
-  const searchParams = useSearchParams();
-  const { user, isAuthenticated } = useAuth();
-  const {
-    chatMessages: wsChatMessages,
-    typingIndicators,
-    setUnreadMessageCount,
-    setActiveChatConversationId,
-    subscribeToConversation,
-    unsubscribeFromConversation,
-    sendChatMessage,
-    sendReadReceipt,
-    sendTyping,
-    isConnected,
-  } = useWebSocket();
-
-  // Conversations list
-  const [conversations, setConversations] = useState<ConversationResponse[]>([]);
-  const [convsLoading, setConvsLoading] = useState(true);
-  const [convSearch, setConvSearch] = useState("");
-  const [openingUsername, setOpeningUsername] = useState<string | null>(null);
-
-  // Active conversation
-  const [activeConv, setActiveConv] = useState<ConversationResponse | null>(null);
-
-  // Messages in the active conversation
-  const [messages, setMessages] = useState<ChatMessageResponse[]>([]);
-  const [msgsLoading, setMsgsLoading] = useState(false);
-  const [hasMore, setHasMore] = useState(false);
-  const [page, setPage] = useState(0);
-
-  // Compose
-  const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
-  const messagesScrollRef = useRef<HTMLDivElement>(null);
-
-  // Mobile — whether the chat pane is shown
-  const [showChat, setShowChat] = useState(false);
-  const openedUrlUserRef = useRef<string | null>(null);
-
-  // ─── Load conversations ───
-
-  const loadConversations = useCallback(async () => {
-    try {
-      const data = await getConversations(0, 50);
-      setConversations(data.content);
-    } catch {
-      // silently fail
-    } finally {
-      setConvsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      void loadConversations();
-
-      // Fetch real unread message count and update global badge
-      getUnreadMessageCount()
-        .then((n) => setUnreadMessageCount(n))
-        .catch(() => {});
-    }
-  }, [isAuthenticated, loadConversations, setUnreadMessageCount]);
-
-  useEffect(() => {
-    setActiveChatConversationId(activeConv?.conversationId ?? null);
-    return () => setActiveChatConversationId(null);
-  }, [activeConv?.conversationId, setActiveChatConversationId]);
-
-  // ─── Load messages for active conversation ───
-
-  const loadMessages = useCallback(
-    async (conv: ConversationResponse, pageNum = 0, append = false) => {
-      setMsgsLoading(true);
-      try {
-        const data = await getMessages(conv.conversationId, pageNum, 30);
-        // API returns newest first — reverse so oldest is at top
-        const reversed = [...data.content].reverse();
-        setMessages((prev) => (append ? [...reversed, ...prev] : reversed));
-        setHasMore(!data.last);
-        setPage(pageNum);
-      } catch {
-        // silently fail
-      } finally {
-        setMsgsLoading(false);
-      }
-    },
-    []
-  );
-
-  // ─── Activate conversation ───
-
-  const activateConversation = useCallback(
-    (conv: ConversationResponse) => {
-      if (activeConv?.conversationId === conv.conversationId) return;
-
-      // Unsubscribe from previous
-      if (activeConv) unsubscribeFromConversation(activeConv.conversationId);
-
-      setActiveConv(conv);
-      setMessages([]);
-      setPage(0);
-      setShowChat(true);
-      void loadMessages(conv, 0, false);
-      subscribeToConversation(conv.conversationId);
-
-      if (conv.unreadCount > 0) {
-        setUnreadMessageCount((count) => Math.max(0, count - conv.unreadCount));
-      }
-
-      // Clear unread locally
-      setConversations((prev) =>
-        prev.map((c) =>
-          c.conversationId === conv.conversationId ? { ...c, unreadCount: 0 } : c
-        )
-      );
-    },
-    [activeConv, loadMessages, setUnreadMessageCount, subscribeToConversation, unsubscribeFromConversation]
-  );
-
-  // ─── Open conversation from profile/search link ───
-
-  const targetUsername = searchParams.get("user")?.trim() || "";
-
-  useEffect(() => {
-    if (!isAuthenticated || convsLoading || !targetUsername) return;
-    if (targetUsername === user?.username) return;
-    if (openedUrlUserRef.current === targetUsername) return;
-
-    const existing = conversations.find(
-      (c) => c.otherParticipantUsername.toLowerCase() === targetUsername.toLowerCase()
-    );
-
-    if (existing) {
-      openedUrlUserRef.current = targetUsername;
-      queueMicrotask(() => activateConversation(existing));
-      return;
-    }
-
     let cancelled = false;
-    queueMicrotask(() => {
-      if (!cancelled) setOpeningUsername(targetUsername);
-    });
-
-    openConversation(targetUsername)
-      .then((conv) => {
-        if (cancelled) return;
-        openedUrlUserRef.current = targetUsername;
-        setConversations((prev) => {
-          const exists = prev.some((c) => c.conversationId === conv.conversationId);
-          return exists
-            ? prev.map((c) => (c.conversationId === conv.conversationId ? conv : c))
-            : [conv, ...prev];
+    const timer = setTimeout(() => {
+      getChatPeople(query)
+        .then((rows) => {
+          if (!cancelled) setPeople(rows);
+        })
+        .catch((failure: unknown) => {
+          if (!cancelled)
+            setError(
+              failure instanceof Error
+                ? failure.message
+                : "Could not search people.",
+            );
         });
-        activateConversation(conv);
-      })
-      .catch(() => {
-        if (!cancelled) openedUrlUserRef.current = null;
-      })
-      .finally(() => {
-        if (!cancelled) setOpeningUsername(null);
-      });
-
+    }, 300);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, [
-    activateConversation,
-    conversations,
-    convsLoading,
-    isAuthenticated,
-    targetUsername,
-    user?.username,
-  ]);
-
-  // ─── Scroll to bottom ───
-
-  const scrollToBottom = useCallback((smooth = true) => {
-    bottomRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "instant" });
-  }, []);
-
-  useEffect(() => {
-    if (messages.length > 0) {
-      scrollToBottom(false);
+  }, [query]);
+  const create = async (username?: string) => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      onCreated(
+        group
+          ? await startGroup(chosen, title)
+          : await startDirect(username || query.trim()),
+      );
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : "Could not start this chat.",
+      );
+    } finally {
+      setBusy(false);
     }
-  }, [activeConv?.conversationId, messages.length, scrollToBottom]);
-
-  // ─── Handle incoming WebSocket chat events ───
-
-  const latestWsMessage = wsChatMessages[0];
-
-  useEffect(() => {
-    if (!latestWsMessage || !activeConv) return;
-
-    const { eventType, message, messageId, conversationId } = latestWsMessage;
-
-    if (conversationId !== activeConv.conversationId) {
-      // Update conversation list for other convs
-      if (eventType === "MESSAGE_SENT" && message) {
-        setConversations((prev) =>
-          prev.map((c) =>
-            c.conversationId === conversationId
-              ? {
-                  ...c,
-                  lastMessage: message.content ?? c.lastMessage,
-                  lastMessageAt: message.createdAt,
-                  lastMessageSenderId: message.senderId,
-                  unreadCount: c.unreadCount + 1,
-                }
-              : c
-          ).sort((a, b) =>
-            new Date(b.lastMessageAt ?? b.createdAt).getTime() -
-            new Date(a.lastMessageAt ?? a.createdAt).getTime()
+  };
+  return (
+    <Modal title={group ? "New group" : "New chat"} onClose={onClose}>
+      <div className="space-y-4">
+        <label className="flex items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            checked={group}
+            onChange={(event) => setGroup(event.target.checked)}
+          />
+          Create a group
+        </label>
+        {group && (
+          <label className="grid gap-2 text-sm">
+            Group name
+            <input
+              value={title}
+              maxLength={80}
+              onChange={(event) => setTitle(event.target.value)}
+              className="field"
+            />
+          </label>
+        )}
+        <input
+          aria-label="Search people"
+          placeholder="Search a username or name"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          className="field"
+        />
+        <p className="text-xs text-muted">
+          Groups need at least two people you follow or who follow you.
+        </p>
+        {chosen.length > 0 && (
+          <p className="text-xs text-accent">
+            Selected: {chosen.map((name) => `@${name}`).join(", ")}
+          </p>
+        )}
+        <div className="max-h-64 overflow-y-auto">
+          {people.map((person) => (
+            <button
+              key={person.id}
+              disabled={busy}
+              onClick={() =>
+                group
+                  ? setChosen((rows) =>
+                      rows.includes(person.username)
+                        ? rows.filter((name) => name !== person.username)
+                        : [...rows, person.username].slice(0, 31),
+                    )
+                  : void create(person.username)
+              }
+              className="flex w-full items-center justify-between rounded-xl p-3 text-left hover:bg-surface"
+            >
+              <span>
+                <strong className="text-sm">
+                  {person.displayName || person.username}
+                </strong>
+                <span className="block text-xs text-muted">
+                  @{person.username}
+                  {person.relation ? ` · ${person.relation}` : ""}
+                </span>
+              </span>
+              {group && (
+                <input
+                  type="checkbox"
+                  checked={chosen.includes(person.username)}
+                  readOnly
+                  tabIndex={-1}
+                  className="pointer-events-none"
+                />
+              )}
+            </button>
+          ))}
+        </div>
+        {error && (
+          <p role="alert" className="text-sm text-red-500">
+            {error}
+          </p>
+        )}
+        {group ? (
+          <button
+            disabled={busy || chosen.length < 2}
+            onClick={() => create()}
+            className="primary-button w-full"
+          >
+            {busy && <Loader2 size={18} className="animate-spin" />}Create group
+          </button>
+        ) : (
+          query.trim() && (
+            <button
+              disabled={busy}
+              onClick={() => create()}
+              className="secondary-button w-full"
+            >
+              Message @{query.trim()}
+            </button>
           )
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+function ChatWindow({
+  chat,
+  inbox,
+  onBack,
+  onChanged,
+  onLeft,
+}: {
+  chat: ChatConversation;
+  inbox: ChatConversation[];
+  onBack: () => void;
+  onChanged: (chat: ChatConversation) => void;
+  onLeft: () => void;
+}) {
+  const { user } = useAuth();
+  const { refreshUnreadMessages } = useActivity();
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [clock, setClock] = useState(() => Date.now());
+  const [typing, setTyping] = useState<string[]>([]);
+  const [text, setText] = useState("");
+  const [reply, setReply] = useState<ChatMessage | null>(null);
+  const [editing, setEditing] = useState<ChatMessage | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [older, setOlder] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [action, setAction] = useState<ChatMessage | null>(null);
+  const [forward, setForward] = useState(false);
+  const [targets, setTargets] = useState<string[]>([]);
+  const [details, setDetails] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<
+    "clear" | "leave" | "delete" | null
+  >(null);
+  const [media, setMedia] = useState<ChatMessage[] | null>(null);
+  const [locationDialog, setLocationDialog] = useState(false);
+  const [live, setLive] = useState<string | null>(null);
+  const cursor = useRef<string | null>(null);
+  const initialized = useRef(false);
+  const pollBusy = useRef(false);
+  const revision = useRef(0);
+  const mounted = useRef(true);
+  const readId = useRef("");
+  const hiddenIds = useRef(new Set<string>());
+  const scroll = useRef<HTMLDivElement>(null);
+  const nearBottom = useRef(true);
+  const typingAt = useRef(0);
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const upload = useRef<AbortController | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const locationWatch = useRef<{
+    watch: number;
+    messageId: string;
+    expiresAt: number;
+  } | null>(null);
+  const locationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refreshRef = useRef<() => Promise<void>>(async () => {});
+
+  const merge = useCallback((rows: ChatMessage[]) => {
+    setMessages((current) => {
+      const map = new Map(current.map((message) => [message.id, message]));
+      rows.forEach((message) => map.set(message.id, message));
+      return [...map.values()]
+        .filter((message) => !hiddenIds.current.has(message.id))
+        .sort(
+          (a, b) =>
+            a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
         );
+    });
+  }, []);
+  useEffect(() => {
+    mounted.current = true;
+    const abort = new AbortController();
+    const poll = async () => {
+      if (document.hidden || pollBusy.current) return;
+      pollBusy.current = true;
+      const generation = revision.current;
+      try {
+        const result = await getChatMessages(chat.id, undefined, abort.signal);
+        if (!mounted.current || generation !== revision.current) return;
+        setClock(Date.now());
+        merge(result.messages);
+        setTyping(result.typing);
+        setError("");
+        if (!initialized.current) {
+          initialized.current = true;
+          cursor.current = result.nextCursor;
+          setHasMore(result.hasMore);
+        }
+        const latest = result.messages[0]?.id;
+        if (latest && latest !== readId.current) {
+          readId.current = latest;
+          await readChat(chat.id);
+          await refreshUnreadMessages();
+        }
+      } catch (failure) {
+        if (!abort.signal.aborted && mounted.current)
+          setError(
+            failure instanceof Error
+              ? failure.message
+              : "Could not load this chat.",
+          );
+      } finally {
+        pollBusy.current = false;
+        if (mounted.current) setLoading(false);
       }
+    };
+    refreshRef.current = poll;
+    void poll();
+    const timer = setInterval(() => {
+      void poll();
+    }, 3000);
+    document.addEventListener("visibilitychange", poll);
+    return () => {
+      mounted.current = false;
+      abort.abort();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", poll);
+      if (typingTimer.current) clearTimeout(typingTimer.current);
+      void setChatTyping(chat.id, false).catch(() => {});
+      upload.current?.abort();
+      if (locationTimer.current) clearTimeout(locationTimer.current);
+      const active = locationWatch.current;
+      if (active) {
+        navigator.geolocation.clearWatch(active.watch);
+        void stopLiveLocation(active.messageId).catch(() => {});
+      }
+    };
+  }, [chat.id, merge, refreshUnreadMessages]);
+  useEffect(() => {
+    if (nearBottom.current)
+      scroll.current?.scrollTo({
+        top: scroll.current.scrollHeight,
+        behavior: "instant",
+      });
+  }, [messages]);
+  const loadOlder = async () => {
+    if (older || !cursor.current) return;
+    setOlder(true);
+    const height = scroll.current?.scrollHeight || 0;
+    const generation = revision.current;
+    try {
+      const result = await getChatMessages(chat.id, cursor.current);
+      if (!mounted.current || generation !== revision.current) return;
+      nearBottom.current = false;
+      merge(result.messages);
+      cursor.current = result.nextCursor;
+      setHasMore(result.hasMore);
+      requestAnimationFrame(() => {
+        if (scroll.current)
+          scroll.current.scrollTop += scroll.current.scrollHeight - height;
+      });
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : "Could not load older messages.",
+      );
+    } finally {
+      if (mounted.current) setOlder(false);
+    }
+  };
+  const changedText = (value: string) => {
+    setText(value);
+    if (editing) return;
+    if (Date.now() - typingAt.current > 2500) {
+      typingAt.current = Date.now();
+      void setChatTyping(chat.id, !!value.trim()).catch(() => {});
+    }
+    if (typingTimer.current) clearTimeout(typingTimer.current);
+    typingTimer.current = setTimeout(() => {
+      void setChatTyping(chat.id, false).catch(() => {});
+    }, 2500);
+  };
+  const send = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!text.trim() || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      if (editing) await editChatMessage(editing.id, text.trim());
+      else {
+        const message = await sendChatText(chat.id, text.trim(), reply?.id);
+        nearBottom.current = true;
+        merge([message]);
+      }
+      setText("");
+      setReply(null);
+      setEditing(null);
+      await setChatTyping(chat.id, false).catch(() => {});
+      await refreshRef.current();
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : "Could not send this message.",
+      );
+    } finally {
+      if (mounted.current) setBusy(false);
+    }
+  };
+  const attach = async (file?: File) => {
+    if (!file || busy) return;
+    setBusy(true);
+    setError("");
+    const abort = new AbortController();
+    upload.current = abort;
+    try {
+      const message = await sendChatAttachment(chat.id, file, abort.signal);
+      if (mounted.current) {
+        nearBottom.current = true;
+        merge([message]);
+      }
+    } catch (failure) {
+      if (mounted.current)
+        setError(
+          failure instanceof Error
+            ? failure.message
+            : "Could not send this attachment.",
+        );
+    } finally {
+      upload.current = null;
+      if (mounted.current) setBusy(false);
+    }
+  };
+  const mutate = async (operation: () => Promise<unknown>) => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await operation();
+      setAction(null);
+      setForward(false);
+      setConfirmAction(null);
+      await refreshRef.current();
+      await refreshUnreadMessages();
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : "Could not complete that action.",
+      );
+    } finally {
+      if (mounted.current) setBusy(false);
+    }
+  };
+  const stopLocation = async () => {
+    const active = locationWatch.current;
+    if (!active) return;
+    navigator.geolocation.clearWatch(active.watch);
+    locationWatch.current = null;
+    if (locationTimer.current) clearTimeout(locationTimer.current);
+    setLive(null);
+    await stopLiveLocation(active.messageId);
+    await refreshRef.current();
+  };
+  const shareLocation = (minutes?: number) => {
+    if (busy) return;
+    if (!navigator.geolocation) {
+      setError("Location sharing is unavailable in this browser.");
       return;
     }
-
-    if (eventType === "MESSAGE_SENT" && message) {
-      setMessages((prev) => {
-        if (prev.some((m) => m.id === message.id)) return prev;
-        return [...prev, message];
-      });
-      // Update conversation preview
-      setConversations((prev) =>
-        prev.map((c) =>
-          c.conversationId === conversationId
-            ? {
-                ...c,
-                lastMessage: message.content,
-                lastMessageAt: message.createdAt,
-                lastMessageSenderId: message.senderId,
-              }
-            : c
-        )
-      );
-      // Auto-send read receipt if I am the recipient
-      if (message.recipientUsername === user?.username) {
-        sendReadReceipt(message.id);
-      }
-      scrollToBottom();
-    } else if (eventType === "READ_RECEIPT" && messageId) {
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === messageId ? { ...m, isRead: true, readAt: latestWsMessage.timestamp } : m
-        )
-      );
-    } else if (eventType === "MESSAGE_DELETED" && message) {
-      setMessages((prev) =>
-        prev.map((m) => (m.id === message.id ? message : m))
-      );
-    }
-  }, [latestWsMessage, activeConv, user?.username, sendReadReceipt, scrollToBottom]);
-
-  // ─── Send message ───
-
-  const handleSend = useCallback(async () => {
-    if (!text.trim() || !activeConv || sending) return;
-    const content = text.trim();
-    setText("");
-    setSending(true);
-
-    // Optimistic bubble
-    const optimistic: ChatMessageResponse = {
-      id: `opt-${Date.now()}`,
-      conversationId: activeConv.conversationId,
-      senderId: user?.id ?? "",
-      senderUsername: user?.username ?? "",
-      senderAvatarUrl: user?.avatarUrl ?? null,
-      recipientId: activeConv.otherParticipantId,
-      recipientUsername: activeConv.otherParticipantUsername,
-      content,
-      messageType: "TEXT",
-      attachmentUrl: null,
-      attachmentType: null,
-      isRead: false,
-      readAt: null,
-      isDeleted: false,
-      createdAt: new Date().toISOString(),
-    };
-
-    setMessages((prev) => [...prev, optimistic]);
-    scrollToBottom();
-
-    try {
-      if (isConnected) {
-        sendChatMessage({
-          recipientUsername: activeConv.otherParticipantUsername,
-          content,
-          messageType: "TEXT",
-        });
-        // Real message will arrive via WS and replace optimistic
-      } else {
-        // Fallback to REST
-        const { sendMessage } = await import("@/lib/api");
-        const real = await sendMessage({
-          recipientUsername: activeConv.otherParticipantUsername,
-          content,
-          messageType: "TEXT",
-        });
-        setMessages((prev) =>
-          prev.map((m) => (m.id === optimistic.id ? real : m))
-        );
-      }
-
-      setConversations((prev) =>
-        prev.map((c) =>
-          c.conversationId === activeConv.conversationId
-            ? { ...c, lastMessage: content, lastMessageAt: new Date().toISOString() }
-            : c
-        )
-      );
-    } catch {
-      // Remove optimistic on failure
-      setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
-    } finally {
-      setSending(false);
-      inputRef.current?.focus();
-    }
-  }, [text, activeConv, sending, user, isConnected, sendChatMessage, scrollToBottom]);
-
-  // ─── Delete message ───
-
-  const handleDelete = useCallback(async (msgId: string) => {
-    try {
-      const updated = await deleteMessage(msgId);
-      setMessages((prev) => prev.map((m) => (m.id === msgId ? updated : m)));
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  // ─── Typing ───
-
-  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const handleInput = (value: string) => {
-    setText(value);
-    if (!activeConv || !isConnected) return;
-    sendTyping(activeConv.conversationId);
-    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-    typingTimeoutRef.current = setTimeout(() => {
-      typingTimeoutRef.current = null;
-    }, 3000);
-  };
-
-  // ─── Key handler ───
-
-  const handleKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      void handleSend();
-    }
-  };
-
-  // ─── Load more (scroll up) ───
-
-  const handleScroll = useCallback(() => {
-    const el = messagesScrollRef.current;
-    if (!el || !hasMore || msgsLoading || !activeConv) return;
-    if (el.scrollTop < 80) {
-      void loadMessages(activeConv, page + 1, true);
-    }
-  }, [hasMore, msgsLoading, activeConv, page, loadMessages]);
-
-  // ─── Filtered conversations ───
-
-  const filtered = conversations.filter((c) =>
-    c.otherParticipantUsername.toLowerCase().includes(convSearch.toLowerCase())
-  );
-
-  // ─── Typing indicator for active conv ───
-
-  const activeTyping = activeConv
-    ? typingIndicators.filter(
-        (t) =>
-          t.conversationId === activeConv.conversationId &&
-          t.actorUsername !== user?.username
-      )
-    : [];
-
-  if (!isAuthenticated) {
-    return (
-      <div className="flex flex-col items-center justify-center rounded-3xl bg-card py-20 text-muted ring-1 ring-border">
-        <MessageCircle size={48} className="mb-4 opacity-30" />
-        <p className="text-lg font-bold">Sign in to view messages</p>
-      </div>
+    setBusy(true);
+    setError("");
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        if (!mounted.current) return;
+        try {
+          if (locationWatch.current) await stopLocation();
+          const message = await shareChatLocation(
+            chat.id,
+            position.coords.latitude,
+            position.coords.longitude,
+            minutes,
+          );
+          nearBottom.current = true;
+          merge([message]);
+          setLocationDialog(false);
+          if (minutes) {
+            let lastUpdate = 0;
+            const watch = navigator.geolocation.watchPosition(
+              (next) => {
+                if (Date.now() - lastUpdate < 15000) return;
+                lastUpdate = Date.now();
+                void updateLiveLocation(
+                  message.id,
+                  next.coords.latitude,
+                  next.coords.longitude,
+                ).catch(() => {});
+              },
+              () =>
+                setError(
+                  "Location updates stopped. Check your browser location permission.",
+                ),
+              { enableHighAccuracy: true, maximumAge: 15000 },
+            );
+            locationWatch.current = {
+              watch,
+              messageId: message.id,
+              expiresAt: Date.now() + minutes * 60000,
+            };
+            setLive(message.id);
+            locationTimer.current = setTimeout(() => {
+              void stopLocation().catch(() => {});
+            }, minutes * 60000);
+          }
+        } catch (failure) {
+          setError(
+            failure instanceof Error
+              ? failure.message
+              : "Could not share your location.",
+          );
+        } finally {
+          if (mounted.current) setBusy(false);
+        }
+      },
+      () => {
+        if (mounted.current) {
+          setBusy(false);
+          setError(
+            "Allow location access in your browser to share a location.",
+          );
+        }
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 },
     );
-  }
+  };
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] overflow-hidden rounded-3xl bg-black/60 ring-1 ring-white/10 backdrop-blur-xl">
-      {/* ─── Conversations sidebar ─── */}
-      <div
-        className={`flex w-full flex-col border-r border-white/10 md:w-80 lg:w-96 ${
-          showChat ? "hidden md:flex" : "flex"
-        }`}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/10 px-4 py-4">
-          <h1 className="text-lg font-black tracking-tight text-white">Messages</h1>
+    <section className="flex min-w-0 flex-1 flex-col">
+      <header className="flex items-center gap-3 border-b border-border p-4">
+        <button
+          onClick={onBack}
+          aria-label="Back to inbox"
+          className="rounded-full p-1 md:hidden"
+        >
+          <ArrowLeft size={20} />
+        </button>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate font-bold">
+            {conversationTitle(chat, user?.id)}
+          </h2>
+          <p className="truncate text-xs text-muted">
+            {typing.length
+              ? `${typing.join(", ")} typing…`
+              : chat.isGroup
+                ? `${chat.members.length} members`
+                : chat.members.find((member) => member.id !== user?.id)
+                    ?.username}
+          </p>
         </div>
-
-        {/* Search */}
-        <div className="px-4 py-3">
-          <div className="flex items-center gap-2 rounded-2xl bg-white/5 px-3 ring-1 ring-white/10">
-            <Search size={15} className="text-white/30 shrink-0" />
-            <input
-              id="conv-search"
-              type="text"
-              placeholder="Search conversations…"
-              value={convSearch}
-              onChange={(e) => setConvSearch(e.target.value)}
-              className="flex-1 bg-transparent py-2.5 text-sm text-white outline-none placeholder:text-white/25"
-            />
-            {convSearch && (
-              <button onClick={() => setConvSearch("")} className="text-white/30 hover:text-white/60">
-                <X size={14} />
+        {chat.muted && <BellOff size={16} className="text-muted" />}
+        <button
+          onClick={() => setDetails(true)}
+          aria-label="Chat details"
+          className="rounded-full p-2 hover:bg-surface"
+        >
+          <Info size={20} />
+        </button>
+      </header>
+      <div
+        ref={scroll}
+        onScroll={() => {
+          const element = scroll.current;
+          if (element)
+            nearBottom.current =
+              element.scrollHeight - element.scrollTop - element.clientHeight <
+              120;
+        }}
+        className="flex-1 space-y-3 overflow-y-auto p-4"
+        aria-label="Messages"
+      >
+        {hasMore && (
+          <button
+            onClick={loadOlder}
+            disabled={older}
+            className="secondary-button mx-auto flex"
+          >
+            {older && <Loader2 size={16} className="animate-spin" />}Older
+            messages
+          </button>
+        )}
+        {loading && (
+          <Loader2 className="mx-auto my-8 animate-spin text-muted" />
+        )}
+        {!loading && !messages.length && (
+          <p className="py-10 text-center text-sm text-muted">
+            Say hello to start the conversation.
+          </p>
+        )}
+        {messages.map((message) => {
+          const mine = message.sender.id === user?.id;
+          return (
+            <article
+              key={message.id}
+              className={`group flex items-start gap-1 ${mine ? "flex-row-reverse" : ""}`}
+            >
+              <div
+                className={`max-w-[85%] space-y-2 rounded-2xl px-4 py-3 text-sm sm:max-w-[75%] ${mine ? "bg-accent/15" : "bg-surface"}`}
+              >
+                {chat.isGroup && !mine && (
+                  <Link
+                    href={`/user/${encodeURIComponent(message.sender.username)}`}
+                    className="block text-xs font-bold text-accent"
+                  >
+                    @{message.sender.username}
+                  </Link>
+                )}
+                {message.forwarded && (
+                  <p className="flex items-center gap-1 text-xs text-muted">
+                    <Forward size={12} />
+                    Forwarded
+                  </p>
+                )}
+                {message.replyTo && (
+                  <div className="rounded-xl bg-black/5 p-2 text-xs text-muted">
+                    <strong>@{message.replyTo.senderUsername}</strong>
+                    <p className="line-clamp-2">{message.replyTo.text}</p>
+                  </div>
+                )}
+                {message.isDeleted ? (
+                  <p className="italic text-muted">This message was deleted.</p>
+                ) : (
+                  <>
+                    {message.content && (
+                      <p className="whitespace-pre-wrap break-words">
+                        {message.content}
+                      </p>
+                    )}
+                    {message.fileUrl && <ChatAttachment message={message} />}
+                    {message.latitude !== null &&
+                      message.longitude !== null && (
+                        <a
+                          href={`https://www.openstreetmap.org/?mlat=${message.latitude}&mlon=${message.longitude}#map=16/${message.latitude}/${message.longitude}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-2 rounded-xl bg-black/5 p-3"
+                        >
+                          <MapPin size={20} />
+                          <span>
+                            {message.type === "LIVE_LOCATION"
+                              ? "Live location"
+                              : "Shared location"}
+                            <span className="mt-1 block text-xs text-muted">
+                              {message.liveUntil
+                                ? new Date(message.liveUntil).getTime() > clock
+                                  ? `Until ${new Date(message.liveUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+                                  : "Sharing ended"
+                                : "Open map"}
+                            </span>
+                          </span>
+                        </a>
+                      )}
+                  </>
+                )}
+                {message.reactions.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {message.reactions.map((reaction) => (
+                      <button
+                        key={reaction.emoji}
+                        onClick={() =>
+                          mutate(() =>
+                            reactChatMessage(
+                              message.id,
+                              reaction.mine ? null : reaction.emoji,
+                            ),
+                          )
+                        }
+                        aria-label={`${reaction.emoji}, ${reaction.count} reactions`}
+                        className={`rounded-full border px-2 py-0.5 text-xs ${reaction.mine ? "border-accent" : "border-border"}`}
+                      >
+                        {reaction.emoji} {reaction.count}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="flex items-center justify-end gap-1 text-[10px] text-muted">
+                  {message.editedAt && <span>Edited · </span>}
+                  <time dateTime={message.createdAt}>
+                    {new Date(message.createdAt).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </time>
+                  {mine && (
+                    <CheckCheck
+                      size={13}
+                      className={message.isRead ? "text-accent" : ""}
+                    />
+                  )}
+                </div>
+              </div>
+              {!message.isDeleted && (
+                <button
+                  onClick={() => {
+                    setAction(message);
+                    setForward(false);
+                    setTargets([]);
+                  }}
+                  aria-label="Message actions"
+                  className="rounded-full p-2 text-muted hover:bg-surface"
+                >
+                  <MoreHorizontal size={16} />
+                </button>
+              )}
+            </article>
+          );
+        })}
+      </div>
+      {live && (
+        <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2 text-xs text-accent">
+          <span>Sharing your live location while this chat stays open.</span>
+          <button
+            onClick={() =>
+              stopLocation().catch(() =>
+                setError(
+                  "Could not stop sharing on the server. Updates have stopped on this browser.",
+                ),
+              )
+            }
+            className="font-bold"
+          >
+            Stop sharing
+          </button>
+        </div>
+      )}
+      {error && (
+        <p
+          role="alert"
+          className="border-t border-border px-4 py-2 text-xs text-red-500"
+        >
+          {error}
+        </p>
+      )}
+      {(reply || editing) && (
+        <div className="flex items-center gap-2 border-t border-border p-3 text-xs">
+          <span className="min-w-0 flex-1 truncate">
+            {editing ? "Editing: " : `Replying to @${reply?.sender.username}: `}
+            {(editing || reply)?.content ||
+              (editing || reply)?.fileName ||
+              "Attachment"}
+          </span>
+          <button
+            onClick={() => {
+              setReply(null);
+              setEditing(null);
+              if (editing) setText("");
+            }}
+            aria-label="Cancel reply or edit"
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+      <form
+        onSubmit={send}
+        className="flex items-end gap-2 border-t border-border p-3"
+      >
+        <input
+          ref={fileInput}
+          type="file"
+          className="hidden"
+          onChange={(event) => {
+            void attach(event.target.files?.[0]);
+            event.target.value = "";
+          }}
+        />
+        <button
+          type="button"
+          disabled={busy || !!editing}
+          onClick={() => fileInput.current?.click()}
+          aria-label="Attach file"
+          className="rounded-full p-2.5 text-accent disabled:opacity-40"
+        >
+          <FilePlus2 size={20} />
+        </button>
+        <button
+          type="button"
+          disabled={busy || !!editing}
+          onClick={() => setLocationDialog(true)}
+          aria-label="Share location"
+          className="rounded-full p-2.5 text-accent disabled:opacity-40"
+        >
+          <MapPin size={20} />
+        </button>
+        <textarea
+          rows={1}
+          maxLength={2000}
+          value={text}
+          onChange={(event) => changedText(event.target.value)}
+          onKeyDown={(event) => {
+            if (
+              event.key === "Enter" &&
+              !event.shiftKey &&
+              !event.nativeEvent.isComposing
+            ) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }
+          }}
+          placeholder="Write a message…"
+          aria-label="Message"
+          className="field max-h-36 min-h-11 resize-y text-sm"
+        />
+        <button
+          disabled={busy || !text.trim()}
+          aria-label={editing ? "Save edit" : "Send message"}
+          className="rounded-full bg-accent p-3 text-white disabled:opacity-40"
+        >
+          {busy ? (
+            <Loader2 size={18} className="animate-spin" />
+          ) : (
+            <Send size={18} />
+          )}
+        </button>
+      </form>
+      {action && !forward && (
+        <Modal title="Message" onClose={() => setAction(null)}>
+          <div className="space-y-3">
+            <p className="line-clamp-3 rounded-xl bg-surface p-3 text-sm">
+              {action.content || action.fileName || "Shared location"}
+            </p>
+            <div className="flex flex-wrap gap-2" aria-label="React to message">
+              {["❤️", "👍", "😂", "😮", "😢", "🙏"].map((emoji) => (
+                <button
+                  key={emoji}
+                  disabled={busy}
+                  onClick={() =>
+                    mutate(() =>
+                      reactChatMessage(
+                        action.id,
+                        action.reactions.some(
+                          (reaction) =>
+                            reaction.mine && reaction.emoji === emoji,
+                        )
+                          ? null
+                          : emoji,
+                      ),
+                    )
+                  }
+                  className="rounded-full bg-surface p-3 text-xl"
+                  aria-label={`React ${emoji}`}
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={() => {
+                setReply(action);
+                setEditing(null);
+                setAction(null);
+              }}
+              className="secondary-button w-full"
+            >
+              <Reply size={16} />
+              Reply
+            </button>
+            {action.sender.id === user?.id && action.type === "TEXT" && (
+              <button
+                onClick={() => {
+                  setEditing(action);
+                  setText(action.content);
+                  setReply(null);
+                  setAction(null);
+                }}
+                className="secondary-button w-full"
+              >
+                <Pencil size={16} />
+                Edit message
+              </button>
+            )}
+            <button
+              onClick={() => setForward(true)}
+              className="secondary-button w-full"
+            >
+              <Forward size={16} />
+              Forward
+            </button>
+            <button
+              disabled={busy}
+              onClick={() =>
+                mutate(async () => {
+                  await hideChatMessage(action.id);
+                  hiddenIds.current.add(action.id);
+                  setMessages((rows) =>
+                    rows.filter((row) => row.id !== action.id),
+                  );
+                })
+              }
+              className="secondary-button w-full"
+            >
+              Delete for me
+            </button>
+            {action.sender.id === user?.id && (
+              <button
+                onClick={() => {
+                  setConfirmAction("delete");
+                }}
+                className="secondary-button w-full text-red-500"
+              >
+                <Trash2 size={16} />
+                Delete for everyone
               </button>
             )}
           </div>
-        </div>
-
-        {/* Conversations list */}
-        <div className="flex-1 overflow-y-auto px-3 pb-3 scrollbar-hide">
-          {convsLoading ? (
-            <div className="flex flex-col gap-2 p-2">
-              {[...Array(6)].map((_, i) => (
-                <div key={i} className="flex items-center gap-3 rounded-2xl p-3 animate-pulse">
-                  <div className="h-10 w-10 rounded-full bg-white/10" />
-                  <div className="flex-1 space-y-2">
-                    <div className="h-3 w-2/3 rounded-full bg-white/10" />
-                    <div className="h-2.5 w-1/2 rounded-full bg-white/5" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center">
-              {openingUsername ? (
-                <div className="mb-3 h-8 w-8 animate-spin rounded-full border-2 border-accent border-t-transparent" />
-              ) : (
-                <MessageCircle size={36} className="mb-3 text-white/15" />
-              )}
-              <p className="text-sm font-semibold text-white/30">
-                {openingUsername
-                  ? `Opening @${openingUsername}`
-                  : convSearch
-                    ? "No conversations found"
-                    : "No conversations yet"}
-              </p>
-              <p className="mt-1 text-xs text-white/20">
-                Go to a user&apos;s profile and tap Message to start chatting
-              </p>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-0.5">
-              {filtered.map((conv) => (
-                <ConversationItem
-                  key={conv.conversationId}
-                  conv={conv}
-                  isActive={activeConv?.conversationId === conv.conversationId}
-                  onClick={() => activateConversation(conv)}
+        </Modal>
+      )}
+      {action && forward && (
+        <Modal
+          title="Forward message"
+          onClose={() => {
+            setForward(false);
+            setAction(null);
+          }}
+        >
+          <div className="max-h-80 space-y-2 overflow-y-auto">
+            {inbox.map((row) => (
+              <label
+                key={row.id}
+                className="flex items-center gap-3 rounded-xl p-3 hover:bg-surface"
+              >
+                <input
+                  type="checkbox"
+                  checked={targets.includes(row.id)}
+                  onChange={() =>
+                    setTargets((ids) =>
+                      ids.includes(row.id)
+                        ? ids.filter((id) => id !== row.id)
+                        : [...ids, row.id].slice(0, 10),
+                    )
+                  }
                 />
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ─── Chat pane ─── */}
-      <div
-        className={`flex flex-1 flex-col ${
-          showChat ? "flex" : "hidden md:flex"
-        }`}
-      >
-        {!activeConv ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-white/5 ring-1 ring-white/10">
-              <MessageCircle size={36} className="text-white/20" />
-            </div>
-            <div>
-              <p className="text-base font-semibold text-white/40">Select a conversation</p>
-              <p className="mt-1 text-sm text-white/20">Choose from the left to start chatting</p>
-            </div>
+                {conversationTitle(row, user?.id)}
+              </label>
+            ))}
           </div>
-        ) : (
-          <>
-            {/* Chat header */}
-            <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3.5">
-              {/* Back button — mobile only */}
-              <button
-                id="chat-back-btn"
-                onClick={() => setShowChat(false)}
-                className="md:hidden flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white/60 hover:bg-white/20"
-              >
-                <ChevronLeft size={18} />
-              </button>
-
-              <Avatar
-                username={activeConv.otherParticipantUsername}
-                size="md"
-              />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold text-white">
-                  {activeConv.otherParticipantUsername}
-                </p>
-                <p className="text-xs text-white/30">
-                  {activeTyping.length > 0 ? (
-                    <span className="text-accent/80 animate-pulse">typing…</span>
-                  ) : (
-                    <span>@{activeConv.otherParticipantUsername}</span>
-                  )}
-                </p>
-              </div>
-            </div>
-
-            {/* Messages area */}
-            <div
-              id="messages-scroll"
-              ref={messagesScrollRef}
-              onScroll={handleScroll}
-              className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 scrollbar-hide"
-            >
-              {/* Load more indicator */}
-              {msgsLoading && page > 0 && (
-                <div className="flex justify-center py-2">
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-accent border-t-transparent" />
-                </div>
-              )}
-
-              {/* Skeleton while loading first page */}
-              {msgsLoading && page === 0 ? (
-                <>
-                  {[...Array(5)].map((_, i) => (
-                    <div
-                      key={i}
-                      className={`flex ${i % 3 === 0 ? "justify-end" : "justify-start"} animate-pulse`}
-                    >
-                      <div
-                        className={`h-8 rounded-2xl bg-white/10 ${
-                          i % 3 === 0 ? "w-40" : "w-56"
-                        }`}
-                      />
-                    </div>
-                  ))}
-                </>
-              ) : (
-                messages.map((msg, idx) => {
-                  const isOwn = msg.senderUsername === user?.username;
-                  const showAvatar =
-                    idx === 0 ||
-                    messages[idx - 1]?.senderUsername !== msg.senderUsername;
-                  return (
-                    <MessageBubble
-                      key={msg.id}
-                      msg={msg}
-                      isOwn={isOwn}
-                      showAvatar={showAvatar}
-                      onDelete={isOwn ? handleDelete : undefined}
-                    />
-                  );
-                })
-              )}
-
-              {/* Typing indicators */}
-              {activeTyping.map((t) => (
-                <TypingDots key={`${t.conversationId}-${t.actorUsername}`} username={t.actorUsername} />
-              ))}
-
-              <div ref={bottomRef} />
-            </div>
-
-            {/* Compose bar */}
-            <div className="border-t border-white/10 px-4 py-3">
-              <form
-                id="chat-compose-form"
-                onSubmit={(e: FormEvent) => { e.preventDefault(); void handleSend(); }}
-                className="flex items-end gap-2"
-              >
-                <div className="flex-1 overflow-hidden rounded-2xl bg-white/5 ring-1 ring-white/10 focus-within:ring-accent/50 transition-all">
-                  <textarea
-                    id="chat-input"
-                    ref={inputRef}
-                    rows={1}
-                    value={text}
-                    onChange={(e) => handleInput(e.target.value)}
-                    onKeyDown={handleKey}
-                    placeholder="Write a message…"
-                    className="block w-full resize-none bg-transparent px-4 py-3 text-sm text-white outline-none placeholder:text-white/25 max-h-36"
-                    style={{
-                      height: "auto",
-                      minHeight: "44px",
-                    }}
-                    onInput={(e) => {
-                      const el = e.currentTarget;
-                      el.style.height = "auto";
-                      el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
-                    }}
-                  />
-                </div>
-                <button
-                  id="chat-send-btn"
-                  type="submit"
-                  disabled={!text.trim() || sending}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-white shadow-lg shadow-accent/30 transition-all hover:opacity-90 active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed"
+          <button
+            disabled={busy || !targets.length}
+            onClick={() => mutate(() => forwardChatMessage(action.id, targets))}
+            className="primary-button mt-5 w-full"
+          >
+            Forward to {targets.length} chat(s)
+          </button>
+        </Modal>
+      )}
+      {details && (
+        <Modal
+          title="Chat details"
+          onClose={() => {
+            setDetails(false);
+            setMedia(null);
+          }}
+        >
+          <div className="space-y-4">
+            <div>
+              {chat.members.map((member) => (
+                <Link
+                  key={member.id}
+                  href={`/user/${encodeURIComponent(member.username)}`}
+                  className="block rounded-xl p-3 text-sm hover:bg-surface"
                 >
-                  {sending ? (
-                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  ) : (
-                    <Send size={18} />
-                  )}
-                </button>
-              </form>
+                  {member.displayName || member.username}
+                  <span className="block text-xs text-muted">
+                    @{member.username}
+                  </span>
+                </Link>
+              ))}
             </div>
-          </>
-        )}
-      </div>
-    </div>
+            <button
+              disabled={busy}
+              onClick={() =>
+                mutate(async () => {
+                  await muteChat(chat.id, !chat.muted);
+                  onChanged({ ...chat, muted: !chat.muted });
+                })
+              }
+              className="secondary-button w-full"
+            >
+              {chat.muted ? "Unmute chat" : "Mute chat"}
+            </button>
+            <button
+              disabled={busy}
+              onClick={() =>
+                mutate(async () => setMedia(await getChatMedia(chat.id)))
+              }
+              className="secondary-button w-full"
+            >
+              Shared media and files
+            </button>
+            {media && (
+              <div className="max-h-80 space-y-4 overflow-y-auto">
+                {media.length ? (
+                  media.map((message) => (
+                    <ChatAttachment key={message.id} message={message} />
+                  ))
+                ) : (
+                  <p className="text-sm text-muted">No shared files yet.</p>
+                )}
+              </div>
+            )}
+            <button
+              onClick={() => {
+                setDetails(false);
+                setConfirmAction("clear");
+              }}
+              className="secondary-button w-full"
+            >
+              Clear history for me
+            </button>
+            {chat.isGroup && (
+              <button
+                onClick={() => {
+                  setDetails(false);
+                  setConfirmAction("leave");
+                }}
+                className="secondary-button w-full text-red-500"
+              >
+                Leave group
+              </button>
+            )}
+          </div>
+        </Modal>
+      )}
+      {confirmAction && (
+        <Modal
+          title={
+            confirmAction === "clear"
+              ? "Clear chat history?"
+              : confirmAction === "leave"
+                ? "Leave this group?"
+                : "Delete for everyone?"
+          }
+          onClose={() => setConfirmAction(null)}
+        >
+          <p className="mb-5 text-sm text-muted">
+            {confirmAction === "clear"
+              ? "This removes the history from your view. Other members keep their messages."
+              : confirmAction === "leave"
+                ? "You will no longer receive new messages in this group."
+                : "This message will be removed for all members."}
+          </p>
+          <button
+            disabled={busy}
+            onClick={() =>
+              mutate(async () => {
+                if (confirmAction === "clear") {
+                  await clearChat(chat.id);
+                  revision.current += 1;
+                  initialized.current = false;
+                  cursor.current = null;
+                  setMessages([]);
+                  setHasMore(false);
+                } else if (confirmAction === "leave") {
+                  await leaveGroup(chat.id);
+                  onLeft();
+                } else if (action) await deleteChatMessage(action.id);
+              })
+            }
+            className="primary-button w-full"
+          >
+            Confirm
+          </button>
+        </Modal>
+      )}
+      {locationDialog && (
+        <Modal
+          title="Share your location"
+          onClose={() => setLocationDialog(false)}
+        >
+          <p className="mb-5 text-sm text-muted">
+            Your location is shared with the members of this chat. Live updates
+            stop when you leave this chat or close the page.
+          </p>
+          <div className="grid gap-3">
+            <button
+              disabled={busy}
+              onClick={() => shareLocation()}
+              className="primary-button"
+            >
+              Send current location
+            </button>
+            {[
+              { minutes: 15, label: "15 minutes" },
+              { minutes: 60, label: "1 hour" },
+              { minutes: 480, label: "8 hours" },
+            ].map((option) => (
+              <button
+                key={option.minutes}
+                disabled={busy}
+                onClick={() => shareLocation(option.minutes)}
+                className="secondary-button"
+              >
+                Share live for {option.label}
+              </button>
+            ))}
+          </div>
+        </Modal>
+      )}
+    </section>
   );
 }
 
 export default function MessagesPage() {
   return (
-    <Suspense fallback={null}>
-      <MessagesPageContent />
+    <Suspense fallback={<Loader2 className="mx-auto my-12 animate-spin" />}>
+      <MessagesScreen />
     </Suspense>
   );
 }

@@ -6,16 +6,14 @@ import { Loader2, Users, X } from "lucide-react";
 import {
   listUserFollowers,
   listUserFollowing,
-  listUserFriends,
   type UserProfile,
 } from "@/lib/api";
 
-export type SocialListKind = "followers" | "following" | "friends";
+export type SocialListKind = "followers" | "following";
 
 const titles: Record<SocialListKind, string> = {
   followers: "Followers",
   following: "Following",
-  friends: "Friends",
 };
 
 function getInitials(user: UserProfile) {
@@ -63,14 +61,15 @@ export default function SocialListDialog({
         ? listUserFollowers
         : kind === "following"
           ? listUserFollowing
-          : listUserFriends;
+          : listUserFollowing;
 
     loader(userId, 0, 50)
       .then((page) => {
         if (!cancelled) setUsers(page.content);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load users");
+        if (!cancelled)
+          setError(err instanceof Error ? err.message : "Failed to load users");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -107,7 +106,9 @@ export default function SocialListDialog({
         {!canView ? (
           <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center text-muted">
             <Users size={40} className="opacity-30" />
-            <p className="text-sm font-bold text-foreground">This list is private</p>
+            <p className="text-sm font-bold text-foreground">
+              This list is private
+            </p>
             <p className="text-xs">The user controls who can view this list.</p>
           </div>
         ) : loading ? (
@@ -118,13 +119,17 @@ export default function SocialListDialog({
         ) : error ? (
           <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center text-muted">
             <Users size={40} className="opacity-30" />
-            <p className="text-sm font-bold text-foreground">Could not load list</p>
+            <p className="text-sm font-bold text-foreground">
+              Could not load list
+            </p>
             <p className="text-xs">{error}</p>
           </div>
         ) : users.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center text-muted">
             <Users size={40} className="opacity-30" />
-            <p className="text-sm font-bold text-foreground">No users to show</p>
+            <p className="text-sm font-bold text-foreground">
+              No users to show
+            </p>
             <p className="text-xs">This list is empty or not visible to you.</p>
           </div>
         ) : (
@@ -138,21 +143,30 @@ export default function SocialListDialog({
               >
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-accent to-accent-2 text-xs font-bold text-white">
                   {user.avatarUrl ? (
-                    <img src={user.avatarUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+                    <img
+                      src={user.avatarUrl}
+                      alt=""
+                      loading="lazy"
+                      className="h-full w-full object-cover"
+                    />
                   ) : (
                     getInitials(user)
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <p className="truncate text-sm font-bold">{user.displayName}</p>
+                    <p className="truncate text-sm font-bold">
+                      {user.displayName}
+                    </p>
                     {user.isVerified && (
                       <span className="flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[8px] font-bold text-white">
                         ✓
                       </span>
                     )}
                   </div>
-                  <p className="truncate text-xs text-muted">@{user.username}</p>
+                  <p className="truncate text-xs text-muted">
+                    @{user.username}
+                  </p>
                 </div>
               </Link>
             ))}

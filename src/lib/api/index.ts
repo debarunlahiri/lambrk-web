@@ -1,4 +1,8 @@
-export { ApiError, setUnauthorizedHandler, clearUnauthorizedHandler } from "./client";
+export {
+  ApiError,
+  setUnauthorizedHandler,
+  clearUnauthorizedHandler,
+} from "./client";
 
 export * from "./types/error";
 export * from "./types/auth";
@@ -16,7 +20,6 @@ export * from "./types/vote";
 export * from "./types/message";
 
 export * from "./services/auth";
-export * from "./services/categories";
 export * from "./services/comments";
 export * from "./services/communities";
 export * from "./services/files";
@@ -29,3 +32,5 @@ export * from "./services/users";
 export * from "./services/votes";
 export * from "./services/bookmarks";
 export * from "./services/messages";
+
+export * from "./services/stories";

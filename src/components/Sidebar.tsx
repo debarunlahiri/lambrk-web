@@ -14,6 +14,9 @@ import {
   TrendingUp,
   Bookmark,
   BookOpen,
+  Compass,
+  FolderPen,
+  UsersRound,
 } from "lucide-react";
 import LoopMixIcon from "./LoopMixIcon";
 
@@ -26,7 +29,7 @@ interface NavItem {
   badge?: number;
 }
 
-const HIDDEN_PATHS = ["/login", "/register"];
+const HIDDEN_PATHS = ["/login", "/register", "/recover", "/setup"];
 
 export default function Sidebar() {
   const pathname = usePathname();
@@ -39,11 +42,26 @@ export default function Sidebar() {
   const items: NavItem[] = [
     { name: "Home", href: "/", icon: Home },
     { name: "Docs", href: "/docs", icon: BookOpen },
+    { name: "Explore", href: "/explore", icon: Compass },
+    { name: "Drafts", href: "/drafts", icon: FolderPen, authOnly: true },
+    { name: "Accounts", href: "/accounts", icon: UsersRound, authOnly: true },
     { name: "LoopMix", href: "/loopmix", icon: LoopMixIcon },
     { name: "Hot", href: "/hot", icon: TrendingUp, guestOnly: true },
     { name: "Bookmarks", href: "/bookmarks", icon: Bookmark, authOnly: true },
-    { name: "Notifications", href: "/notifications", icon: Bell, authOnly: true, badge: unreadCount },
-    { name: "Messages", href: "/messages", icon: MessageCircle, authOnly: true, badge: unreadMessageCount },
+    {
+      name: "Notifications",
+      href: "/notifications",
+      icon: Bell,
+      authOnly: true,
+      badge: unreadCount,
+    },
+    {
+      name: "Messages",
+      href: "/messages",
+      icon: MessageCircle,
+      authOnly: true,
+      badge: unreadMessageCount,
+    },
     { name: "Profile", href: "/profile", icon: User, authOnly: true },
     { name: "Sign In", href: "/login", icon: LogIn, guestOnly: true },
   ];

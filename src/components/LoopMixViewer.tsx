@@ -25,13 +25,16 @@ export default function LoopMixViewer({
   const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
   const loadedRelatedRef = useRef<Set<string>>(new Set());
 
-  const scrollToIndex = useCallback((index: number) => {
-    const clamped = Math.max(0, Math.min(index, posts.length - 1));
-    const el = itemRefs.current[clamped];
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }, [posts.length]);
+  const scrollToIndex = useCallback(
+    (index: number) => {
+      const clamped = Math.max(0, Math.min(index, posts.length - 1));
+      const el = itemRefs.current[clamped];
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    },
+    [posts.length],
+  );
 
   useEffect(() => {
     const container = containerRef.current;
@@ -55,7 +58,7 @@ export default function LoopMixViewer({
       {
         root: container,
         threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
-      }
+      },
     );
 
     itemRefs.current.forEach((el) => {
@@ -83,7 +86,7 @@ export default function LoopMixViewer({
           }
         }
       },
-      { root: container, threshold: 0.6 }
+      { root: container, threshold: 0.6 },
     );
 
     sentinelObserver.observe(sentinel);
@@ -116,15 +119,20 @@ export default function LoopMixViewer({
     return () => window.removeEventListener("keydown", onKey);
   }, [activeIndex, scrollToIndex]);
 
-  const setItemRef = useCallback((index: number) => (el: HTMLDivElement | null) => {
-    itemRefs.current[index] = el;
-  }, []);
+  const setItemRef = useCallback(
+    (index: number) => (el: HTMLDivElement | null) => {
+      itemRefs.current[index] = el;
+    },
+    [],
+  );
 
   if (posts.length === 0) {
     return (
       <div className="flex h-[100dvh] w-full flex-col items-center justify-center gap-3 bg-background">
         <p className="text-lg font-bold text-muted">No media yet</p>
-        <p className="text-sm text-muted/70">Check back later for new content</p>
+        <p className="text-sm text-muted/70">
+          Check back later for new content
+        </p>
       </div>
     );
   }
@@ -143,7 +151,11 @@ export default function LoopMixViewer({
             data-index={index}
             className="snap-start"
           >
-            <LoopMixItem post={post} isActive={activeIndex === index} />
+            {Math.abs(activeIndex - index) <= 2 ? (
+              <LoopMixItem post={post} isActive={activeIndex === index} />
+            ) : (
+              <div className="h-[100dvh] bg-black" aria-hidden="true" />
+            )}
           </div>
         ))}
       </div>

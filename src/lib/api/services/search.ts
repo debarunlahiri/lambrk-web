@@ -1,79 +1,55 @@
-import { API_BASE, fetchJson } from "../client";
+import { apiPath, nodeRequest } from "../node";
+import { mapNodePost, mapNodeUser, mapNodeComment } from "../adapters";
+import type { NodePost, NodeUser, NodeComment } from "../node-types";
 import type { SearchResponse } from "../types/search";
+import { searchCommunities } from "./communities";
 
 export async function advancedSearch(params: {
   query: string;
   type?: string;
-  sort?: string;
-  timeFilter?: string;
-  communities?: string[];
-  flairs?: string[];
-  includeNSFW?: boolean;
-  includeOver18?: boolean;
-  minScore?: number | null;
-  minComments?: number | null;
-  minVotes?: number | null;
   page?: number;
   size?: number;
+  [key: string]: unknown;
 }): Promise<SearchResponse> {
-  return fetchJson<SearchResponse>(`${API_BASE}/api/search`, {
-    method: "POST",
-    body: JSON.stringify({
-      query: params.query,
-      type: params.type || "ALL",
-      sort: params.sort || "RELEVANCE",
-      timeFilter: params.timeFilter || "ALL",
-      communities: params.communities || [],
-      flairs: params.flairs || [],
-      includeNSFW: params.includeNSFW ?? false,
-      includeOver18: params.includeOver18 ?? false,
-      minScore: params.minScore ?? null,
-      minComments: params.minComments ?? null,
-      minVotes: params.minVotes ?? null,
-      page: params.page ?? 0,
-      size: params.size ?? 20,
-    }),
-  });
-}
-
-export async function globalSearchPosts(query: string, page = 0, size = 20, sort = "RELEVANCE"): Promise<SearchResponse> {
-  return fetchJson<SearchResponse>(
-    `${API_BASE}/api/search/posts?query=${encodeURIComponent(query)}&page=${page}&size=${size}&sort=${sort}`
-  );
-}
-
-export async function searchComments(query: string, page = 0, size = 20, sort = "RELEVANCE"): Promise<SearchResponse> {
-  return fetchJson<SearchResponse>(
-    `${API_BASE}/api/search/comments?query=${encodeURIComponent(query)}&page=${page}&size=${size}&sort=${sort}`
-  );
-}
-
-export async function searchUsers(query: string, page = 0, size = 20, sort = "RELEVANCE"): Promise<SearchResponse> {
-  return fetchJson<SearchResponse>(
-    `${API_BASE}/api/search/users?query=${encodeURIComponent(query)}&page=${page}&size=${size}&sort=${sort}`
-  );
-}
-
-export async function searchAll(query: string, page = 0, size = 20, sort = "RELEVANCE"): Promise<SearchResponse> {
-  return fetchJson<SearchResponse>(
-    `${API_BASE}/api/search/all?query=${encodeURIComponent(query)}&page=${page}&size=${size}&sort=${sort}`
-  );
-}
-
-export async function searchCommunitiesApi(query: string, page = 0, size = 20, sort = "RELEVANCE"): Promise<SearchResponse> {
-  return fetchJson<SearchResponse>(
-    `${API_BASE}/api/search/communities?query=${encodeURIComponent(query)}&page=${page}&size=${size}&sort=${sort}`
-  );
-}
-
-export async function getSearchSuggestions(query: string, type = "posts"): Promise<string[]> {
-  return fetchJson<string[]>(
-    `${API_BASE}/api/search/suggestions?query=${encodeURIComponent(query)}&type=${type}`
-  );
-}
-
-export async function getTrendingSearches(page = 0, size = 20): Promise<SearchResponse> {
-  return fetchJson<SearchResponse>(
-    `${API_BASE}/api/search/trending?page=${page}&size=${size}`
-  );
+  const query = params.query.trim();
+  const requested = (params.type || "all").toLowerCase();
+  const type = ["users", "posts", "comments", "loopmix"].includes(requested)
+    ? requested
+    : "all";
+  const wantsCommunities = ["all", "communities"].includes(requested);
+  const [found, communities] = await Promise.all([
+    requested === "communities"
+      ? Promise.resolve({ posts: [], users: [], comments: [] })
+      : nodeRequest<{
+          posts: NodePost[];
+          users: NodeUser[];
+          comments: NodeComment[];
+        }>(apiPath("/api/search", { q: query, type })),
+    wantsCommunities
+      ? searchCommunities(query, params.page || 0, params.size || 20)
+      : Promise.resolve({ content: [] }),
+  ]);
+  const posts = found.posts.map(mapNodePost);
+  const users = found.users.map(mapNodeUser);
+  const comments = found.comments.map(mapNodeComment);
+  const total =
+    posts.length + users.length + comments.length + communities.content.length;
+  return {
+    posts,
+    users,
+    comments,
+    communities: communities.content,
+    metadata: {
+      query,
+      type: requested,
+      sort: "NEW",
+      timeFilter: "ALL",
+      totalResults: total,
+      pageNumber: 0,
+      pageSize: 30,
+      totalPages: total ? 1 : 0,
+      searchTimeMs: 0,
+      suggestions: [],
+    },
+  };
 }

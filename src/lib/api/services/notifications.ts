@@ -1,59 +1,41 @@
-import { API_BASE, fetchJson } from "../client";
-import type { CreateNotificationRequest, NotificationResponse, NotificationType, PaginatedNotifications } from "../types/notification";
-
-export async function createNotification(data: CreateNotificationRequest): Promise<NotificationResponse> {
-  return fetchJson<NotificationResponse>(`${API_BASE}/api/notifications`, {
-    method: "POST",
-    body: JSON.stringify(data),
-  });
+import { apiPath, cursorPage, nodeMutation, nodeRequest } from "../node";
+import { mapNodeNotification } from "../adapters";
+import type { NodeNotification } from "../node-types";
+import type { NotificationResponse } from "../types/notification";
+export const listNotifications = (page = 0, size = 20) =>
+  cursorPage<NodeNotification, NotificationResponse>(
+    "/api/notifications",
+    "notifications",
+    mapNodeNotification,
+    page,
+    size,
+  );
+export const listUnreadNotifications = (page = 0, size = 20) =>
+  cursorPage<NodeNotification, NotificationResponse>(
+    apiPath("/api/notifications", { unreadOnly: "true" }),
+    "notifications",
+    mapNodeNotification,
+    page,
+    size,
+  );
+export async function markNotificationRead(id: string) {
+  await nodeMutation(`/api/notifications/${encodeURIComponent(id)}/read`);
 }
-
-export async function listNotifications(page = 0, size = 20): Promise<PaginatedNotifications> {
-  return fetchJson<PaginatedNotifications>(
-    `${API_BASE}/api/notifications?page=${page}&size=${size}`
+export async function markAllNotificationsRead() {
+  await nodeMutation("/api/notifications/read-all");
+}
+export async function deleteNotification(id: string) {
+  await nodeMutation(
+    `/api/notifications/${encodeURIComponent(id)}`,
+    undefined,
+    "DELETE",
   );
 }
-
-export async function listUnreadNotifications(page = 0, size = 20): Promise<PaginatedNotifications> {
-  return fetchJson<PaginatedNotifications>(
-    `${API_BASE}/api/notifications/unread?page=${page}&size=${size}`
-  );
+export async function deleteAllNotifications() {
+  await nodeMutation("/api/notifications", undefined, "DELETE");
 }
-
-export async function listNotificationsByType(
-  type: NotificationType,
-  page = 0,
-  size = 20
-): Promise<PaginatedNotifications> {
-  return fetchJson<PaginatedNotifications>(
-    `${API_BASE}/api/notifications/type/${encodeURIComponent(type)}?page=${page}&size=${size}`
-  );
-}
-
-export async function markNotificationRead(notificationId: string): Promise<void> {
-  await fetchJson<void>(`${API_BASE}/api/notifications/${notificationId}/read`, {
-    method: "PUT",
-  });
-}
-
-export async function markAllNotificationsRead(): Promise<void> {
-  await fetchJson<void>(`${API_BASE}/api/notifications/read-all`, {
-    method: "PUT",
-  });
-}
-
-export async function deleteNotification(notificationId: string): Promise<void> {
-  await fetchJson<void>(`${API_BASE}/api/notifications/${notificationId}`, {
-    method: "DELETE",
-  });
-}
-
-export async function deleteAllNotifications(): Promise<void> {
-  await fetchJson<void>(`${API_BASE}/api/notifications`, {
-    method: "DELETE",
-  });
-}
-
-export async function getUnreadNotificationCount(): Promise<number> {
-  return fetchJson<number>(`${API_BASE}/api/notifications/count/unread`);
+export async function getUnreadNotificationCount() {
+  return (
+    await nodeRequest<{ count: number }>("/api/notifications/unread-count")
+  ).count;
 }

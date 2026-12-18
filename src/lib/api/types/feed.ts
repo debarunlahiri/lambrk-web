@@ -17,6 +17,7 @@ export interface FeedAlgorithmInfo {
 }
 
 export interface FeedResponse {
+  nextCursor?: string | null;
   posts: FeedPost[];
   suggestedUsers: FeedUserSuggestion[];
   algorithmInfo: FeedAlgorithmInfo;

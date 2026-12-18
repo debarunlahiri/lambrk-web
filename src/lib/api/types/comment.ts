@@ -1,4 +1,5 @@
 export interface ApiComment {
+  imageUrl?: string | null;
   id: string;
   content: string;
   flairText: string | null;

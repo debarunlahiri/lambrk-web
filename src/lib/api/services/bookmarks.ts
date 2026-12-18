@@ -1,28 +1,16 @@
-import { API_BASE, fetchJson } from "../client";
-import type { PaginatedPosts } from "../types/post";
-
-export async function bookmarkPost(postId: string): Promise<void> {
-  await fetchJson<void>(`${API_BASE}/api/bookmarks/${postId}`, {
-    method: "POST",
-  });
+import { cursorPage, nodeMutation } from "../node";
+import { mapNodePost } from "../adapters";
+import type { NodePost } from "../node-types";
+import type { FeedPost } from "../types/post";
+export async function bookmarkPost(postId: string) {
+  await nodeMutation("/api/saved", { postId });
 }
-
-export async function unbookmarkPost(postId: string): Promise<void> {
-  await fetchJson<void>(`${API_BASE}/api/bookmarks/${postId}`, {
-    method: "DELETE",
-  });
-}
-
-export async function getBookmarkStatus(postId: string): Promise<{ bookmarked: boolean }> {
-  return fetchJson<{ bookmarked: boolean }>(`${API_BASE}/api/bookmarks/${postId}/status`);
-}
-
-export async function listBookmarks(page = 0, size = 20): Promise<PaginatedPosts> {
-  return fetchJson<PaginatedPosts>(
-    `${API_BASE}/api/bookmarks?page=${page}&size=${size}`
+export const unbookmarkPost = bookmarkPost;
+export const listBookmarks = (page = 0, size = 20) =>
+  cursorPage<NodePost, FeedPost>(
+    "/api/saved",
+    "posts",
+    mapNodePost,
+    page,
+    size,
   );
-}
-
-export async function getBookmarkCount(): Promise<{ count: number }> {
-  return fetchJson<{ count: number }>(`${API_BASE}/api/bookmarks/count`);
-}

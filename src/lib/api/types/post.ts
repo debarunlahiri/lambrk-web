@@ -9,6 +9,8 @@ export interface PostMedia {
 }
 
 export interface FeedPost {
+  isLoopMix?: boolean;
+  durationMs?: number | null;
   id: string;
   title: string | null;
   content: string;

@@ -1,47 +1,245 @@
-import { API_BASE, fetchJson } from "../client";
-import type { ChatMessageResponse, ConversationResponse, PaginatedConversations, PaginatedMessages, SendMessageRequest } from "../types/message";
+import {
+  API_BASE,
+  getToken,
+  ApiError,
+  refreshAccess,
+  sessionOwner,
+} from "../client";
+import { apiPath, nodeMutation, nodeRequest, nodeUpload } from "../node";
+import type { NodeUser } from "../node-types";
 
-export async function getConversations(page = 0, size = 20): Promise<PaginatedConversations> {
-  return fetchJson<PaginatedConversations>(
-    `${API_BASE}/api/messages/conversations?page=${page}&size=${size}`
+export interface ChatConversation {
+  id: string;
+  isGroup: boolean;
+  title: string | null;
+  members: NodeUser[];
+  lastMessage: string | null;
+  lastMessageMine: boolean;
+  lastMessageAt: string | null;
+  unreadCount: number;
+  muted: boolean;
+}
+export interface ChatMessage {
+  id: string;
+  conversationId: string;
+  sender: NodeUser;
+  type: string;
+  content: string;
+  fileUrl: string | null;
+  fileName: string | null;
+  mimeType: string | null;
+  fileSize: number | null;
+  latitude: number | null;
+  longitude: number | null;
+  liveUntil: string | null;
+  locationUpdatedAt: string | null;
+  editedAt: string | null;
+  forwarded: boolean;
+  replyTo: {
+    id: string;
+    senderUsername: string;
+    text: string;
+    type: string;
+    imageUrl: string | null;
+  } | null;
+  reactions: { emoji: string; count: number; mine: boolean }[];
+  isDeleted: boolean;
+  isRead: boolean;
+  createdAt: string;
+}
+export interface ChatPage {
+  messages: ChatMessage[];
+  nextCursor: string | null;
+  hasMore: boolean;
+  typing: string[];
+}
+export interface ChatPerson extends NodeUser {
+  relation?: string | null;
+}
+
+export async function getInbox(signal?: AbortSignal) {
+  return (
+    await nodeRequest<{ conversations: ChatConversation[] }>(
+      "/api/conversations",
+      { signal },
+    )
+  ).conversations;
+}
+export async function getConversation(id: string) {
+  return (
+    await nodeRequest<{ conversation: ChatConversation }>(
+      `/api/conversations/${encodeURIComponent(id)}`,
+    )
+  ).conversation;
+}
+export async function startDirect(username: string) {
+  return (
+    await nodeMutation<{ conversation: ChatConversation }>(
+      "/api/conversations/direct",
+      { username },
+    )
+  ).conversation;
+}
+export async function startGroup(usernames: string[], title: string) {
+  return (
+    await nodeMutation<{ conversation: ChatConversation }>(
+      "/api/conversations/group",
+      { usernames, title },
+    )
+  ).conversation;
+}
+export async function getChatPeople(query = "") {
+  return (
+    await nodeRequest<{ people: ChatPerson[] }>(
+      apiPath("/api/conversations/people", { q: query }),
+    )
+  ).people;
+}
+export function getChatMessages(
+  id: string,
+  cursor?: string,
+  signal?: AbortSignal,
+) {
+  return nodeRequest<ChatPage>(
+    apiPath(`/api/conversations/${encodeURIComponent(id)}/messages`, {
+      cursor,
+      limit: 30,
+    }),
+    { signal },
   );
 }
-
-export async function openConversation(username: string): Promise<ConversationResponse> {
-  return fetchJson<ConversationResponse>(
-    `${API_BASE}/api/messages/conversations/${encodeURIComponent(username)}`
+export async function sendChatText(
+  id: string,
+  content: string,
+  replyTo?: string,
+) {
+  return (
+    await nodeMutation<{ message: ChatMessage }>(
+      `/api/conversations/${encodeURIComponent(id)}/messages`,
+      { content, replyTo },
+    )
+  ).message;
+}
+export async function sendChatAttachment(
+  id: string,
+  file: File,
+  signal?: AbortSignal,
+) {
+  if (file.size > 50 * 1024 * 1024)
+    throw new Error("Choose a file under 50 MB.");
+  const body = new FormData();
+  body.append("file", file);
+  return (
+    await nodeUpload<{ message: ChatMessage }>(
+      `/api/conversations/${encodeURIComponent(id)}/attachments`,
+      body,
+      signal,
+    )
+  ).message;
+}
+export async function getUnreadMessageCount() {
+  return (
+    await nodeRequest<{ count: number }>("/api/conversations/unread-count")
+  ).count;
+}
+export const readChat = (id: string) =>
+  nodeMutation(`/api/conversations/${encodeURIComponent(id)}/read`);
+export const setChatTyping = (id: string, typing: boolean) =>
+  nodeMutation(`/api/conversations/${encodeURIComponent(id)}/typing`, {
+    typing,
+  });
+export const editChatMessage = (id: string, content: string) =>
+  nodeMutation(
+    `/api/conversations/messages/${encodeURIComponent(id)}`,
+    { content },
+    "PATCH",
   );
-}
-
-export async function getMessages(
-  conversationId: string,
-  page = 0,
-  size = 30
-): Promise<PaginatedMessages> {
-  return fetchJson<PaginatedMessages>(
-    `${API_BASE}/api/messages/${encodeURIComponent(conversationId)}?page=${page}&size=${size}`
+export const deleteChatMessage = (id: string) =>
+  nodeMutation(
+    `/api/conversations/messages/${encodeURIComponent(id)}`,
+    undefined,
+    "DELETE",
   );
-}
-
-export async function sendMessage(data: SendMessageRequest): Promise<ChatMessageResponse> {
-  return fetchJson<ChatMessageResponse>(`${API_BASE}/api/messages`, {
-    method: "POST",
-    body: JSON.stringify(data),
+export const hideChatMessage = (id: string) =>
+  nodeMutation(`/api/conversations/messages/${encodeURIComponent(id)}/hide`);
+export const reactChatMessage = (id: string, emoji: string | null) =>
+  nodeMutation(`/api/conversations/messages/${encodeURIComponent(id)}/react`, {
+    emoji,
   });
+export const forwardChatMessage = (id: string, conversationIds: string[]) =>
+  nodeMutation(
+    `/api/conversations/messages/${encodeURIComponent(id)}/forward`,
+    { conversationIds },
+  );
+export const muteChat = (id: string, muted: boolean) =>
+  nodeMutation(`/api/conversations/${encodeURIComponent(id)}/mute`, { muted });
+export const clearChat = (id: string) =>
+  nodeMutation(`/api/conversations/${encodeURIComponent(id)}/clear`);
+export const leaveGroup = (id: string) =>
+  nodeMutation(
+    `/api/conversations/${encodeURIComponent(id)}/members/me`,
+    undefined,
+    "DELETE",
+  );
+export async function getChatMedia(id: string) {
+  return (
+    await nodeRequest<{ messages: ChatMessage[] }>(
+      `/api/conversations/${encodeURIComponent(id)}/media`,
+    )
+  ).messages;
 }
-
-export async function markMessageRead(messageId: string): Promise<ChatMessageResponse> {
-  return fetchJson<ChatMessageResponse>(`${API_BASE}/api/messages/${messageId}/read`, {
-    method: "PUT",
-  });
+export async function shareChatLocation(
+  id: string,
+  latitude: number,
+  longitude: number,
+  liveMinutes?: number,
+) {
+  return (
+    await nodeMutation<{ message: ChatMessage }>(
+      `/api/conversations/${encodeURIComponent(id)}/location`,
+      { latitude, longitude, liveMinutes },
+    )
+  ).message;
 }
+export const updateLiveLocation = (
+  id: string,
+  latitude: number,
+  longitude: number,
+) =>
+  nodeMutation(
+    `/api/conversations/messages/${encodeURIComponent(id)}/location`,
+    { latitude, longitude },
+    "PATCH",
+  );
+export const stopLiveLocation = (id: string) =>
+  nodeMutation(
+    `/api/conversations/messages/${encodeURIComponent(id)}/stop-live`,
+  );
 
-export async function deleteMessage(messageId: string): Promise<ChatMessageResponse> {
-  return fetchJson<ChatMessageResponse>(`${API_BASE}/api/messages/${messageId}`, {
-    method: "DELETE",
-  });
-}
-
-export async function getUnreadMessageCount(): Promise<number> {
-  return fetchJson<number>(`${API_BASE}/api/messages/unread/count`);
+/** Attachments require the bearer token; never expose it in a URL or query string. */
+export async function fetchChatFile(
+  messageId: string,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const owner = sessionOwner();
+  const request = () =>
+    fetch(
+      `${API_BASE}/api/conversations/files/${encodeURIComponent(messageId)}`,
+      { signal, headers: { Authorization: `Bearer ${getToken() || ""}` } },
+    );
+  let response = await request();
+  if (response.status === 401) {
+    if (
+      owner === sessionOwner() &&
+      (await refreshAccess()) &&
+      owner === sessionOwner()
+    )
+      response = await request();
+  }
+  if (!response.ok)
+    throw new ApiError({
+      status: response.status,
+      detail: "Could not download this attachment.",
+    });
+  return response.blob();
 }

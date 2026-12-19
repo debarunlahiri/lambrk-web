@@ -95,18 +95,33 @@ export async function getChatPeople(query = "") {
     )
   ).people;
 }
-export function getChatMessages(
+/** End-to-end encrypted messages open only in the Android app: say so instead of showing the locked text. */
+const readable = (m: ChatMessage): ChatMessage =>
+  m.content?.startsWith("e2ee1:")
+    ? {
+        ...m,
+        type: "TEXT",
+        content: "Encrypted message. Open it in the Lambrk Android app.",
+        fileUrl: null,
+        fileName: null,
+        mimeType: null,
+        fileSize: null,
+      }
+    : m;
+
+export async function getChatMessages(
   id: string,
   cursor?: string,
   signal?: AbortSignal,
 ) {
-  return nodeRequest<ChatPage>(
+  const page = await nodeRequest<ChatPage>(
     apiPath(`/api/conversations/${encodeURIComponent(id)}/messages`, {
       cursor,
       limit: 30,
     }),
     { signal },
   );
+  return { ...page, messages: page.messages.map(readable) };
 }
 export async function sendChatText(
   id: string,

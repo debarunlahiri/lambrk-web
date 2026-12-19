@@ -10,6 +10,7 @@ import TopNav from "@/components/TopNav";
 import BottomNav from "@/components/BottomNav";
 import AccountPrompt from "@/components/AccountPrompt";
 import Sidebar from "@/components/Sidebar";
+import AgeGate from "@/components/AgeGate";
 
 const protectedRoutes = [
   "/bookmarks",
@@ -29,6 +30,9 @@ const protectedRoutes = [
 const standalonePages = [
   "/compass/privacy-policy",
   "/lambrk/privacy-policy",
+  "/lambrk/child-safety",
+  "/lambrk/terms",
+  "/lambrk/community-guidelines",
   "/splitease/privacy-policy",
   "/stride/privacy-policy",
 ];
@@ -137,6 +141,7 @@ function SessionShell({ children }: { children: React.ReactNode }) {
         <AuthRouteHandler />
         <AppShell>{children}</AppShell>
         <AccountPrompt />
+        <AgeGate />
       </ToastProvider>
     </WebSocketProvider>
   );

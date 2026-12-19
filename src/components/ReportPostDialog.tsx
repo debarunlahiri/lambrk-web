@@ -15,6 +15,7 @@ export default function ReportPostDialog({
 }) {
   const { show } = useToast();
   const [reason, setReason] = useState("");
+  const [childSafety, setChildSafety] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const submit = async (event: FormEvent) => {
@@ -23,7 +24,7 @@ export default function ReportPostDialog({
     setBusy(true);
     setError("");
     try {
-      await reportPost(postId, reason.trim());
+      await reportPost(postId, `${childSafety ? "Child safety: " : ""}${reason.trim()}`.slice(0, 500));
       show("Report submitted", "success");
       onClose();
     } catch (failure) {
@@ -49,6 +50,10 @@ export default function ReportPostDialog({
             onChange={(event) => setReason(event.target.value)}
             className="field"
           />
+        </label>
+        <label className="flex items-center gap-3 text-sm">
+          <input type="checkbox" checked={childSafety} onChange={(event) => setChildSafety(event.target.checked)} />
+          This is about a child&apos;s safety
         </label>
         {error && (
           <p role="alert" className="text-sm text-red-500">

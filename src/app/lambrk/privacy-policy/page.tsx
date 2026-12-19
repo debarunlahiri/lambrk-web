@@ -66,6 +66,11 @@ export default function LambrkPrivacyPolicyPage() {
           <section aria-labelledby="collect">
             <h2 id="collect">Information we collect</h2>
             <p>
+              <strong>Watch history.</strong> Which videos you watch, for how
+              long and where you stopped, so they can resume and be
+              recommended. Creators see totals only, never who watched.
+            </p>
+            <p>
               <strong>Account details.</strong> Your username, email address,
               password (stored only as a hash), and optional display name,
               bio and profile photo. If you sign in with Google, we receive
@@ -222,6 +227,12 @@ export default function LambrkPrivacyPolicyPage() {
           <section aria-labelledby="security">
             <h2 id="security">Security</h2>
             <p>
+              Chats can be end-to-end encrypted: then only the people in the
+              chat can read them. We keep their public keys and a history of
+              encryption changes, including device model and IP address. The
+              app also sends us crash reports with device and app details.
+            </p>
+            <p>
               Data is sent over encrypted connections. Passwords are stored as
               one-way hashes and sign-in sessions use short-lived tokens. No
               system is perfectly secure, so please choose a strong password
@@ -271,10 +282,15 @@ export default function LambrkPrivacyPolicyPage() {
           <section aria-labelledby="children">
             <h2 id="children">Children</h2>
             <p>
-              Lambrk is not directed to children under 13 and we do not
-              knowingly collect personal information from them. If you believe
-              a child has given us information, contact us and we will delete
-              it.
+              Lambrk is only for people aged 18 or over. We ask for your date
+              of birth to check this. It is private and never shown on your
+              profile. Accounts found to be under age are closed. If you
+              believe a child has given us information, contact us and we will
+              delete it. See our{" "}
+              <a className={linkClass} href="/lambrk/child-safety">
+                Child Safety Standards
+              </a>
+              .
             </p>
           </section>
 

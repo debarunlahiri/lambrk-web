@@ -75,7 +75,7 @@ function CommunityView({ name }: { name: string }) {
     <div className="space-y-5 py-5">
       <header className="flex items-center gap-3">
         <BackButton />
-        <h1 className="text-lg font-bold">r/{community.name}</h1>
+        <h1 className="text-lg font-bold">c/{community.name}</h1>
       </header>
       <section className="space-y-4 rounded-3xl border border-border bg-card p-5">
         <Hash size={32} className="text-accent" />

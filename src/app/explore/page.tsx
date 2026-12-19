@@ -103,7 +103,7 @@ function Communities({ query }: { query: string }) {
         >
           <Hash className="shrink-0 text-accent" />
           <span>
-            <strong>r/{row.name}</strong>
+            <strong>c/{row.name}</strong>
             <span className="mt-1 block text-sm text-muted">
               {row.description}
             </span>

@@ -62,7 +62,7 @@ export default function CreateCommunityPage() {
           className="field"
         />
         <span className="text-xs text-muted">
-          Letters, numbers and underscores. Used in r/{name || "your_community"}
+          Letters, numbers and underscores. Used in c/{name || "your_community"}
           .
         </span>
       </label>

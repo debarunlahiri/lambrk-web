@@ -76,6 +76,21 @@ export default function LambrkPrivacyPolicyPage() {
               recommended. Creators see totals only, never who watched.
             </p>
             <p>
+              <strong>Stories and limits.</strong> Who you allow to see your
+              stories, your close friends list, and accounts you restrict or
+              block. Only you can see these lists, and people are not told
+              they are on them. A report of an account is read by a moderator.
+            </p>
+            <p>
+              <strong>Post views and audience totals.</strong> When you are
+              signed in, we record which posts appeared on your screen, where
+              in the app, and the country your phone reports. You can also
+              choose to tell us your gender and region. Creators see only
+              added-up totals of age, gender, country and region, shown once
+              at least five people have seen their posts, and how many of
+              their viewers follow them. They never see who viewed.
+            </p>
+            <p>
               <strong>Account details.</strong> Your username, email address,
               password (stored only as a hash), and optional display name,
               bio and profile photo. If you sign in with Google, we receive
@@ -191,7 +206,9 @@ export default function LambrkPrivacyPolicyPage() {
               the AI service described above. Nothing is removed
               automatically. Flagged items are reviewed by a person at Lambrk,
               who may remove content or restrict an account. Reports you make
-              are kept so we can act on them.
+              are kept so we can act on them. When you report a group, or report
+              and block a person, the latest messages are sent for review, even
+              from an encrypted chat, where your phone opens them first.
             </p>
           </section>
 

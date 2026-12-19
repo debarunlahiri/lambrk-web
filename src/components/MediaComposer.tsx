@@ -479,7 +479,7 @@ export default function MediaComposer({
                 <option value="">No community</option>
                 {communities.map((group) => (
                   <option key={group.id} value={group.id}>
-                    r/{group.name}
+                    c/{group.name}
                   </option>
                 ))}
               </select>

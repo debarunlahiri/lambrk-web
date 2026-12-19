@@ -185,7 +185,7 @@ function SearchScreen() {
                     href={`/community/${encodeURIComponent(group.name)}`}
                     className="block rounded-2xl border border-border bg-card p-4"
                   >
-                    <strong>r/{group.name}</strong>
+                    <strong>c/{group.name}</strong>
                     <p className="mt-1 text-sm text-muted">
                       {group.description}
                     </p>

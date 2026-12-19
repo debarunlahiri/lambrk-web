@@ -16,6 +16,7 @@ import {
   Loader2,
 } from "lucide-react";
 import type { Post } from "@/lib/data";
+import { recordLink } from "@/lib/linkEvents";
 import { votePost, deletePost, bookmarkPost, unbookmarkPost } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
@@ -65,7 +66,7 @@ function PostCard({ post }: PostCardProps) {
 
   const getPostUrl = () => {
     if (typeof window === "undefined") return "";
-    return `${window.location.origin}/post/${post.id}`;
+    return `${window.location.origin}/${post.shortCode ?? `post/${post.id}`}`;
   };
 
   const handleShare = async (e: React.MouseEvent) => {
@@ -75,6 +76,7 @@ function PostCard({ post }: PostCardProps) {
     if (navigator.share) {
       try {
         await navigator.share({ title: post.content.substring(0, 60), url });
+        recordLink("SHARE", url, "system");
         return;
       } catch {
         // fallthrough to clipboard
@@ -82,6 +84,7 @@ function PostCard({ post }: PostCardProps) {
     }
     try {
       await navigator.clipboard.writeText(url);
+      recordLink("SHARE", url, "copy");
       showToast("Link copied to clipboard", "success");
     } catch {
       showToast("Failed to copy link", "error");
@@ -387,6 +390,7 @@ function PostCard({ post }: PostCardProps) {
                         e.stopPropagation();
                         try {
                           await navigator.clipboard.writeText(getPostUrl());
+                          recordLink("SHARE", getPostUrl(), "copy");
                           showToast("Link copied", "success");
                         } catch {
                           showToast("Failed to copy", "error");

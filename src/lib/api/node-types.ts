@@ -35,6 +35,7 @@ export interface NodeCommunity {
 
 export interface NodePost {
   id: string;
+  shortCode?: string | null;
   imageUrl?: string | null;
   videoUrl?: string | null;
   thumbnailUrl?: string | null;

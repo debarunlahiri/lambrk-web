@@ -1,6 +1,8 @@
 import type { FeedPost } from "@/lib/api";
 
 export interface Post {
+  /** For the short share link. */
+  shortCode?: string | null;
   isLoopMix?: boolean;
   durationMs?: number | null;
   id: string;

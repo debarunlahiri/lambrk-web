@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.lambrk.android",
+      "sha256_cert_fingerprints": [
+        "C8:F4:9E:AD:41:A0:4D:2B:85:58:A1:05:19:03:92:F9:F2:82:59:71:6C:E1:97:D4:10:89:84:30:E5:BD:3A:43"
+      ]
+    }
+  }
+]

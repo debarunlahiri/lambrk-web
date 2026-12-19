@@ -130,6 +130,7 @@ export function mapNodePost(post: NodePost): FeedPost {
     likeCount: post.upvotes ?? 0,
     dislikeCount: post.downvotes ?? 0,
     commentCount: post.commentCount ?? 0,
+    shortCode: post.shortCode ?? null,
     viewCount: 0,
     awardCount: 0,
     author: mapNodeUser(post.user),

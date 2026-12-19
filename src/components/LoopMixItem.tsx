@@ -524,7 +524,7 @@ export default function LoopMixItem({ post, isActive }: LoopMixItemProps) {
 
       {shareOpen && (
         <ShareSheet
-          url={`${window.location.origin}/post/${post.id}`}
+          url={`${window.location.origin}/${post.shortCode ?? `post/${post.id}`}`}
           title={post.content || "Lambrk LoopMix"}
           onClose={() => setShareOpen(false)}
         />

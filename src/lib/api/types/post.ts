@@ -28,6 +28,8 @@ export interface FeedPost {
   likeCount: number;
   dislikeCount: number;
   commentCount: number;
+  /** For the short share link; missing on very old cached posts. */
+  shortCode?: string | null;
   viewCount: number;
   repostCount?: number;
   awardCount: number;

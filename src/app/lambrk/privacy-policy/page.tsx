@@ -23,7 +23,7 @@ export default function LambrkPrivacyPolicyPage() {
             Lambrk Privacy Policy
           </h1>
           <p className="mt-3 text-sm">
-            Last updated <time dateTime="2026-12-18">December 18, 2026</time>
+            Last updated <time dateTime="2026-12-19">December 19, 2026</time>
           </p>
           <p className="mt-4 leading-relaxed">
             This policy applies to the Lambrk Android app (com.lambrk.android)
@@ -65,6 +65,11 @@ export default function LambrkPrivacyPolicyPage() {
 
           <section aria-labelledby="collect">
             <h2 id="collect">Information we collect</h2>
+            <p>
+              <strong>Share links.</strong> When you share a link or open one,
+              we record what it pointed to, where it was shared, the time and,
+              if you are signed in, your account.
+            </p>
             <p>
               <strong>Watch history.</strong> Which videos you watch, for how
               long and where you stopped, so they can resume and be
@@ -201,6 +206,49 @@ export default function LambrkPrivacyPolicyPage() {
             </p>
           </section>
 
+          <section aria-labelledby="messages-privacy">
+            <h2 id="messages-privacy">Messages and encryption</h2>
+            <p>Chats are end-to-end encrypted by default once every member’s app has set up a key. You can see and change this for each chat in Chat info.</p>
+            <ul className={listClass}>
+              <li>In an encrypted chat the words, photos, videos, files and shared locations are locked on your phone. Our servers pass them on but cannot read them.</li>
+              <li>We can still see who is in a chat, who sent a message and when, its general kind (for example that it is a location), its size, reactions, and how long a live location lasts.</li>
+              <li>A chat that is not encrypted, and any message sent before encryption began, can be read by our servers.</li>
+              <li>Forwarding a message from an encrypted chat into one that is not encrypted makes that copy readable by our servers.</li>
+              <li>Your private key stays on your phone. If you set a backup PIN, we keep a copy of the key locked with it, which we cannot open.</li>
+              <li>Messages are encrypted with AES-256, and the key for each message is locked separately for every member using keys based on the P-256 standard.</li>
+              <li>You can compare the security code in Chat info with the other person, ideally face to face, to check that no one else’s key is being used.</li>
+              <li>Encryption does not yet provide forward secrecy: someone who obtained your private key could read earlier messages too. It has not been independently audited.</li>
+              <li>To show a preview card for a link, the app sends that link to our server, even from an encrypted chat.</li>
+            </ul>
+          </section>
+
+          <section aria-labelledby="on-your-phone">
+            <h2 id="on-your-phone">What the app saves on your phone</h2>
+            <ul className={listClass}>
+              <li>So you can read without a connection, the app keeps your chat list, recent messages and attachments in its private storage. They are not included in phone backups.</li>
+              <li>Encrypted messages and attachments are kept locked. Videos and documents you open may also be kept unlocked in the app’s temporary cache.</li>
+              <li>Signing out deletes the saved chats of that account.</li>
+            </ul>
+          </section>
+
+          <section aria-labelledby="location-privacy">
+            <h2 id="location-privacy">Location and maps</h2>
+            <p>You can send where you are once, or share it live for 15 minutes, 1 hour or 8 hours. You can stop a live share at any time.</p>
+            <p>The app and website ask before using your location. A shared location is visible to everyone in that chat, and they may copy it or forward it as a fixed spot.</p>
+            <p>The app draws shared locations with Google Maps. When a map is shown, on your phone or a recipient’s, Google receives the coordinates and your device’s IP address, even if the chat is encrypted. Google’s privacy policy applies to that.</p>
+          </section>
+
+          <section aria-labelledby="deletion">
+            <h2 id="deletion">Deleting content and your account</h2>
+            <ul className={listClass}>
+              <li>Stories expire after 24 hours.</li>
+              <li>You can delete your own posts and comments, and delete messages for yourself or for everyone.</li>
+              <li>Deleting something cannot remove screenshots, downloads or forwarded copies that others have made.</li>
+              <li>Sign-ups that never verify their email address are removed after a day.</li>
+            </ul>
+            <p>To delete your account, write to <a className="underline" href="mailto:contact@lambrk.com">contact@lambrk.com</a> from the email address on the account and say that you want it deleted. We may ask you to confirm that the account is yours.</p>
+          </section>
+
           <section aria-labelledby="providers">
             <h2 id="providers">Service providers</h2>
             <p>We share information only with the services that run Lambrk:</p>
@@ -213,7 +261,7 @@ export default function LambrkPrivacyPolicyPage() {
                 Google Firebase for sign-in with Google and for push
                 notifications.
               </li>
-              <li>Google Places for place suggestions.</li>
+              <li>Google Places for place suggestions, and Google Maps to show shared locations.</li>
               <li>An email service to send verification codes.</li>
               <li>An AI service provider for the features described above.</li>
             </ul>

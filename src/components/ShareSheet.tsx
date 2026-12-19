@@ -1,5 +1,6 @@
 "use client";
 
+import { recordLink } from "@/lib/linkEvents";
 import { useEffect, useRef } from "react";
 import {
   X,
@@ -82,6 +83,7 @@ export default function ShareSheet({ url, title, onClose }: ShareSheetProps) {
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(url);
+      recordLink("SHARE", url, "copy");
       if (inputRef.current) {
         inputRef.current.select();
       }
@@ -116,7 +118,10 @@ export default function ShareSheet({ url, title, onClose }: ShareSheetProps) {
                 href={p.getUrl(url, title)}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={onClose}
+                onClick={() => {
+                  recordLink("SHARE", url, p.name.toLowerCase());
+                  onClose();
+                }}
                 className="flex flex-col items-center gap-2 rounded-2xl p-3 transition-colors hover:bg-surface"
               >
                 <div className={`flex h-12 w-12 items-center justify-center rounded-2xl ${p.bg} ${p.color}`}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useId, useRef, useCallback, useEffect } from "react";
 import {
   Play,
   Pause,
@@ -32,7 +32,7 @@ export default function CustomVideoPlayer({ src, className = "" }: CustomVideoPl
   const containerRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
   const playingRef = useRef(false);
-  const playerIdRef = useRef(`vp-${Math.random().toString(36).slice(2, 9)}`);
+  const playerId = useId();
 
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -97,7 +97,7 @@ export default function CustomVideoPlayer({ src, className = "" }: CustomVideoPl
 
   // Register with global video controller so only one plays at a time
   useEffect(() => {
-    const id = playerIdRef.current;
+    const id = playerId;
     const pauseFn = () => {
       const v = videoRef.current;
       if (v && !v.paused) {
@@ -148,7 +148,7 @@ export default function CustomVideoPlayer({ src, className = "" }: CustomVideoPl
       const v = videoRef.current;
       if (!v) return;
       if (v.paused) {
-        requestVideoPlay(playerIdRef.current);
+        requestVideoPlay(playerId);
         v.play().then(() => {
           setPlaying(true);
           setShowCenterBtn(true);
@@ -156,7 +156,7 @@ export default function CustomVideoPlayer({ src, className = "" }: CustomVideoPl
         }).catch(() => {});
       } else {
         v.pause();
-        notifyVideoStopped(playerIdRef.current);
+        notifyVideoStopped(playerId);
         setPlaying(false);
         setShowCenterBtn(true);
         setShowControls(true);

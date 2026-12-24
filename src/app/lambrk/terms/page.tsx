@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -39,7 +40,7 @@ export default function TermsPage() {
         </nav>
         <section aria-labelledby="agreeing-to-these-terms">
           <h2 id="agreeing-to-these-terms">1. Agreeing to these terms</h2>
-          <p>By creating an account or using Lambrk you agree to these terms, the <a className="underline" href="/lambrk/privacy-policy">Privacy Policy</a>, the <a className="underline" href="/lambrk/community-guidelines">Community Guidelines</a> and the <a className="underline" href="/lambrk/child-safety">Child Safety Standards</a>. If you do not agree with any of them, do not use Lambrk.</p>
+          <p>By creating an account or using Lambrk you agree to these terms, the <Link className="underline" href="/lambrk/privacy-policy">Privacy Policy</Link>, the <Link className="underline" href="/lambrk/community-guidelines">Community Guidelines</Link> and the <Link className="underline" href="/lambrk/child-safety">Child Safety Standards</Link>. If you do not agree with any of them, do not use Lambrk.</p>
         </section>
         <section aria-labelledby="what-lambrk-offers">
           <h2 id="what-lambrk-offers">2. What Lambrk offers</h2>
@@ -83,7 +84,7 @@ export default function TermsPage() {
         </section>
         <section aria-labelledby="acceptable-use">
           <h2 id="acceptable-use">6. Acceptable use</h2>
-          <p>Follow the <a className="underline" href="/lambrk/community-guidelines">Community Guidelines</a>. You also must not:</p>
+          <p>Follow the <Link className="underline" href="/lambrk/community-guidelines">Community Guidelines</Link>. You also must not:</p>
           <ul className={listClass}>
             <li>Break any law, or help someone else to.</li>
             <li>Send spam, run scams or post misleading promotions.</li>

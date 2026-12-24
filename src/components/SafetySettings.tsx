@@ -79,6 +79,7 @@ export default function SafetySettings() {
       <div className="flex gap-4 text-sm underline">
         <Link href="/lambrk/child-safety">Child safety standards</Link>
         <Link href="/lambrk/privacy-policy">Privacy policy</Link>
+        <Link href="/lambrk/security">Security and encryption</Link>
       </div>
     </section>
   );

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import GenderSetting from "@/components/GenderSetting";
 import SafetySettings from "@/components/SafetySettings";
 import { changePassword, regenerateRecoveryToken } from "@/lib/api";
 import Modal from "@/components/Modal";
@@ -278,6 +279,7 @@ export default function SettingsPage() {
           </button>
         </Modal>
       )}
+      <GenderSetting />
       <SafetySettings />
     </div>
   );

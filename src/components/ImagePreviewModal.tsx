@@ -51,7 +51,9 @@ export default function ImagePreviewModal({ post, startIndex = 0, onClose }: Ima
   const [currentIndex, setCurrentIndex] = useState(startIndex);
   const [fullPost, setFullPost] = useState(post);
   const [comments, setComments] = useState<ApiComment[]>([]);
-  const [commentsLoading, setCommentsLoading] = useState(true);
+  const [commentsFor, setCommentsFor] = useState<string | null>(null);
+  // A post still being uploaded has no comments to wait for.
+  const commentsLoading = !post.id.startsWith("pending-") && commentsFor !== post.id;
   const [commentText, setCommentText] = useState("");
   const [posting, setPosting] = useState(false);
   const [liked, setLiked] = useState(post.userVote === "LIKE");
@@ -105,10 +107,9 @@ export default function ImagePreviewModal({ post, startIndex = 0, onClose }: Ima
   useEffect(() => {
     if (!post.id.startsWith("pending-")) {
       listCommentsForPost(post.id)
-        .then((data) => { setComments(data.content); setCommentsLoading(false); })
-        .catch(() => setCommentsLoading(false));
-    } else {
-      setCommentsLoading(false);
+        .then((data) => setComments(data.content))
+        .catch(() => {})
+        .finally(() => setCommentsFor(post.id));
     }
   }, [post.id]);
 

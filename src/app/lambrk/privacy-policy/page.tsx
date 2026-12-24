@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 
@@ -352,9 +353,9 @@ export default function LambrkPrivacyPolicyPage() {
               profile. Accounts found to be under age are closed. If you
               believe a child has given us information, contact us and we will
               delete it. See our{" "}
-              <a className={linkClass} href="/lambrk/child-safety">
+              <Link className={linkClass} href="/lambrk/child-safety">
                 Child Safety Standards
-              </a>
+              </Link>
               .
             </p>
           </section>

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { notFound, useParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
+import OpenInApp from "@/components/OpenInApp";
 import ProfileView from "@/components/ProfileView";
 import { nodeRequest } from "@/lib/api/node";
 import { recordLink } from "@/lib/linkEvents";
@@ -18,9 +19,13 @@ export default function ShortLinkPage() {
   useEffect(() => {
     recordLink("OPEN", window.location.href);
   }, [handle]);
-  if (CODE.test(handle)) return <ShortPost key={handle} code={handle} />;
-  if (!USERNAME.test(handle)) notFound();
-  return <ProfileView key={handle} username={handle} />;
+  if (!CODE.test(handle) && !USERNAME.test(handle)) notFound();
+  return (
+    <>
+      <OpenInApp />
+      {CODE.test(handle) ? <ShortPost key={handle} code={handle} /> : <ProfileView key={handle} username={handle} />}
+    </>
+  );
 }
 
 function ShortPost({ code }: { code: string }) {

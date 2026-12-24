@@ -29,11 +29,27 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
+## Admin
+
+The admin is at `/admin`, with its own sign-in. Set `NEXT_PUBLIC_ADMIN_API_URL` to the API. Accounts and allowed web addresses are managed by the backend: see `docs/ADMIN.md` in `lambrk-backend`. Code is in `src/app/admin`, `src/components/admin` and `src/lib/admin`.
+
 ## API and Android parity
 
 The web app now uses the Lambrk Node API, matching the Android app's route and
 response contracts. See [web flows and setup](docs/WEB_APP_FLOWS.md) for Google
 sign-in configuration, feature coverage, browser limits, and static validation.
+
+## Tests and CI
+
+`npm run lint`, `npm test` (Node 22.6 or newer) and `npm run typecheck`. GitHub Actions runs them and a build on
+every pull request and push to `main`.
+
+## Opening links in the app
+
+`public/.well-known/assetlinks.json` lists the signing keys of `com.lambrk.android`. Android doesn't follow
+redirects when it checks that file, so `lambrk.com` must serve it directly rather than redirect to `www`. If the
+app is distributed through Google Play, add Play's app signing fingerprint too. On Android browsers, post and
+profile pages also show an "Open app" bar.
 
 ## Deploy on Vercel
 

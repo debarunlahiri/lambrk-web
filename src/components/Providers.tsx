@@ -33,6 +33,7 @@ const standalonePages = [
   "/lambrk/child-safety",
   "/lambrk/terms",
   "/lambrk/community-guidelines",
+  "/lambrk/security",
   "/splitease/privacy-policy",
   "/stride/privacy-policy",
 ];
@@ -121,7 +122,10 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   if (
     standalonePages.includes(pathname) ||
     pathname === "/docs" ||
-    pathname.startsWith("/docs/")
+    pathname.startsWith("/docs/") ||
+    // The admin has its own sign-in and frame.
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/")
   ) {
     return children;
   }

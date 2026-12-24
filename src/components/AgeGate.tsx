@@ -22,7 +22,8 @@ export const saveBirthDate = (dateOfBirth: string) =>
 /** Nothing else can be done until an adult's date of birth is on the account. The server enforces it too. */
 export default function AgeGate() {
   const { user, isAuthenticated, logout } = useAuth();
-  const [needed, setNeeded] = useState(false);
+  // The account that still owes a date of birth, so the answer for one is never shown to another.
+  const [neededFor, setNeededFor] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
   const [date, setDate] = useState("");
   const [busy, setBusy] = useState(false);
@@ -30,10 +31,9 @@ export default function AgeGate() {
 
   useEffect(() => {
     let current = true;
-    setNeeded(false);
-    if (isAuthenticated) {
+    if (isAuthenticated && user?.id) {
       getBirthDate()
-        .then((age) => current && setNeeded(!age.dateOfBirth))
+        .then((age) => current && setNeededFor(age.dateOfBirth ? null : user.id))
         .catch(() => {});
     }
     return () => {
@@ -53,7 +53,7 @@ export default function AgeGate() {
       if (!isAdult(date)) {
         // The server has closed the account.
         setClosed(true);
-        setNeeded(false);
+        setNeededFor(null);
         logout(true);
       } else {
         setError(failure instanceof Error ? failure.message : "Could not save. Please try again.");
@@ -63,6 +63,7 @@ export default function AgeGate() {
     }
   };
 
+  const needed = isAuthenticated && neededFor !== null && neededFor === user?.id;
   if (!needed && !closed) return null;
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="age-title" className="fixed inset-0 z-[100] flex items-center justify-center bg-background p-6">

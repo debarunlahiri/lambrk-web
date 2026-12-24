@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -76,7 +77,7 @@ export default function CommunityGuidelinesPage() {
         </section>
         <section aria-labelledby="children">
           <h2 id="children">6. Children</h2>
-          <p>Lambrk is for adults only. Anything that sexualises, exploits or endangers a child is removed and reported to the authorities. See our <a className="underline" href="/lambrk/child-safety">Child Safety Standards</a>.</p>
+          <p>Lambrk is for adults only. Anything that sexualises, exploits or endangers a child is removed and reported to the authorities. See our <Link className="underline" href="/lambrk/child-safety">Child Safety Standards</Link>.</p>
         </section>
         <section aria-labelledby="privacy">
           <h2 id="privacy">7. Privacy</h2>

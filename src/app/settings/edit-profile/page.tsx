@@ -11,6 +11,7 @@ import {
   uploadProfileImage,
   type UserProfile,
 } from "@/lib/api";
+import GenderSetting from "@/components/GenderSetting";
 import BackButton from "@/components/BackButton";
 
 export default function EditProfilePage() {
@@ -123,151 +124,154 @@ export default function EditProfilePage() {
       <Loader2 className="mx-auto my-12 animate-spin" />
     );
   return (
-    <form
-      onSubmit={submit}
-      className="mx-auto flex max-w-lg flex-col gap-5 py-6"
-    >
-      <header className="flex items-center gap-3">
-        <BackButton />
-        <h1 className="text-2xl font-black">Edit profile</h1>
-      </header>
-      <div className="relative h-36 overflow-hidden rounded-3xl bg-surface">
-        {profile.headerImageUrl && (
-          <img
-            src={profile.headerImageUrl}
-            alt="Profile cover"
-            className="h-full w-full object-cover"
-          />
-        )}
+    <div className="mx-auto flex max-w-lg flex-col gap-5 py-6">
+      <form
+        onSubmit={submit}
+        className="flex flex-col gap-5"
+      >
+        <header className="flex items-center gap-3">
+          <BackButton />
+          <h1 className="text-2xl font-black">Edit profile</h1>
+        </header>
+        <div className="relative h-36 overflow-hidden rounded-3xl bg-surface">
+          {profile.headerImageUrl && (
+            <img
+              src={profile.headerImageUrl}
+              alt="Profile cover"
+              className="h-full w-full object-cover"
+            />
+          )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => coverInput.current?.click()}
+            className="absolute bottom-3 right-3 rounded-full bg-black/60 p-3 text-white"
+            aria-label="Change cover"
+          >
+            <Camera size={20} />
+          </button>
+        </div>
         <button
           type="button"
           disabled={busy}
-          onClick={() => coverInput.current?.click()}
-          className="absolute bottom-3 right-3 rounded-full bg-black/60 p-3 text-white"
-          aria-label="Change cover"
+          onClick={() => avatarInput.current?.click()}
+          className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-surface"
+          aria-label="Change avatar"
         >
-          <Camera size={20} />
+          {profile.avatarUrl ? (
+            <img
+              src={profile.avatarUrl}
+              alt=""
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <Camera size={24} />
+          )}
+          <span className="absolute bottom-0 inset-x-0 flex justify-center bg-black/50 p-1 text-white">
+            <Camera size={15} />
+          </span>
         </button>
-      </div>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => avatarInput.current?.click()}
-        className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-surface"
-        aria-label="Change avatar"
-      >
-        {profile.avatarUrl ? (
-          <img
-            src={profile.avatarUrl}
-            alt=""
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <Camera size={24} />
+        <input
+          ref={avatarInput}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="hidden"
+          onChange={(event) => {
+            void image(event.target.files?.[0], "avatar");
+            event.target.value = "";
+          }}
+        />
+        <input
+          ref={coverInput}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="hidden"
+          onChange={(event) => {
+            void image(event.target.files?.[0], "cover");
+            event.target.value = "";
+          }}
+        />
+        <fieldset disabled={busy} className="flex min-w-0 flex-col gap-5">
+          <label className="grid gap-2 text-sm">
+            Display name
+            <input
+              required
+              maxLength={50}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              className="field"
+            />
+          </label>
+          <label className="grid gap-2 text-sm">
+            Bio
+            <textarea
+              maxLength={160}
+              rows={3}
+              value={bio}
+              onChange={(event) => setBio(event.target.value)}
+              className="field"
+            />
+          </label>
+          <label className="grid gap-2 text-sm">
+            Location
+            <input
+              maxLength={100}
+              value={location}
+              onChange={(event) => {
+                setLocation(event.target.value);
+                setSearchLocation(true);
+              }}
+              className="field"
+            />
+          </label>
+          {searchLocation && places.length > 0 && (
+            <ul
+              aria-label="Location suggestions"
+              className="-mt-3 overflow-hidden rounded-2xl border border-border bg-card"
+            >
+              {places.map((place) => (
+                <li key={place.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocation(place.description);
+                      setSearchLocation(false);
+                      setPlaces([]);
+                    }}
+                    className="w-full px-4 py-3 text-left text-sm hover:bg-surface"
+                  >
+                    {place.description}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <label className="grid gap-2 text-sm">
+            Website
+            <input
+              maxLength={100}
+              inputMode="url"
+              value={website}
+              onChange={(event) => setWebsite(event.target.value)}
+              className="field"
+            />
+          </label>
+        </fieldset>
+        {error && (
+          <p role="alert" className="text-sm text-red-500">
+            {error}
+          </p>
         )}
-        <span className="absolute bottom-0 inset-x-0 flex justify-center bg-black/50 p-1 text-white">
-          <Camera size={15} />
-        </span>
-      </button>
-      <input
-        ref={avatarInput}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        className="hidden"
-        onChange={(event) => {
-          void image(event.target.files?.[0], "avatar");
-          event.target.value = "";
-        }}
-      />
-      <input
-        ref={coverInput}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        className="hidden"
-        onChange={(event) => {
-          void image(event.target.files?.[0], "cover");
-          event.target.value = "";
-        }}
-      />
-      <fieldset disabled={busy} className="flex min-w-0 flex-col gap-5">
-        <label className="grid gap-2 text-sm">
-          Display name
-          <input
-            required
-            maxLength={50}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            className="field"
-          />
-        </label>
-        <label className="grid gap-2 text-sm">
-          Bio
-          <textarea
-            maxLength={160}
-            rows={3}
-            value={bio}
-            onChange={(event) => setBio(event.target.value)}
-            className="field"
-          />
-        </label>
-        <label className="grid gap-2 text-sm">
-          Location
-          <input
-            maxLength={100}
-            value={location}
-            onChange={(event) => {
-              setLocation(event.target.value);
-              setSearchLocation(true);
-            }}
-            className="field"
-          />
-        </label>
-        {searchLocation && places.length > 0 && (
-          <ul
-            aria-label="Location suggestions"
-            className="-mt-3 overflow-hidden rounded-2xl border border-border bg-card"
-          >
-            {places.map((place) => (
-              <li key={place.id}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLocation(place.description);
-                    setSearchLocation(false);
-                    setPlaces([]);
-                  }}
-                  className="w-full px-4 py-3 text-left text-sm hover:bg-surface"
-                >
-                  {place.description}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <label className="grid gap-2 text-sm">
-          Website
-          <input
-            maxLength={100}
-            inputMode="url"
-            value={website}
-            onChange={(event) => setWebsite(event.target.value)}
-            className="field"
-          />
-        </label>
-      </fieldset>
-      {error && (
-        <p role="alert" className="text-sm text-red-500">
-          {error}
-        </p>
-      )}
-      <button disabled={busy} className="primary-button">
-        {busy ? (
-          <Loader2 size={18} className="animate-spin" />
-        ) : (
-          <Save size={18} />
-        )}
-        Save profile
-      </button>
-    </form>
+        <button disabled={busy} className="primary-button">
+          {busy ? (
+            <Loader2 size={18} className="animate-spin" />
+          ) : (
+            <Save size={18} />
+          )}
+          Save profile
+        </button>
+      </form>
+      <GenderSetting />
+    </div>
   );
 }
